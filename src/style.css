@@ -229,3 +229,22 @@ input:focus, .select:focus { border-color: var(--primary-dark); }
 #dekel-loader { position: fixed; inset: 0; z-index: 100; background: #FCF9F5; display: flex; align-items: center; justify-content: center; transition: opacity .35s; }
 #dekel-loader svg { width: min(55vmin, 420px); height: auto; }
 #dekel-loader.hide { opacity: 0; pointer-events: none; }
+
+/* body map */
+.bodymap polygon { stroke: #FFFFFF; stroke-width: .5; transition: fill .2s; }
+.bodymap.lg { width: 100%; max-width: 420px; display: block; margin: 0 auto; }
+.bodymap.sm { height: 100%; width: auto; display: block; }
+.bodymap .bm-lbl { font-size: 7px; fill: var(--text-muted); text-anchor: middle; font-family: inherit; }
+.muscle-card { padding: 16px; }
+.legend { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 15px; line-height: 1.4; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-inline-end: 6px; }
+.sw.p { background: #F0838A; }
+.sw.s { background: #FFCBBE; }
+.ex-title { display: flex; align-items: center; gap: 10px; }
+.mini-map { flex: none; height: 52px; width: 54px; padding: 3px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; display: flex; justify-content: center; }
+.mini-map:hover { border-color: var(--primary-dark); }
+.row-map { flex: none; height: 44px; width: 46px; display: flex; justify-content: center; }
+.sub-h { margin: 18px 0 10px; }
+.heat-wrap { margin: 4px 0 12px; }
+.heat-legend { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+.heat-legend i { width: 120px; height: 8px; border-radius: 99px; background: linear-gradient(to left, #FFE3DB, #FFC2B4, #F7A09B, #F0838A, #DB6474); }

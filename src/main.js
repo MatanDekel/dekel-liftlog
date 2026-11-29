@@ -2,6 +2,7 @@ import './style.css';
 import { MUSCLES, EQUIPMENT, BUILTIN_EXERCISES } from './exercises.js';
 import { createDemoBackend } from './backend-demo.js';
 import { lineChart, barChart } from './charts.js';
+import { bodyMap, bodyHeat, targetsFor, REGION_NAMES } from './bodymap.js';
 
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -79,6 +80,19 @@ function prevSetsFor(exId, excludeWid) {
   }
   return [];
 }
+
+function muscleCard(ex) {
+  const t = targetsFor(ex);
+  const names = (arr) => [...new Set(arr.map((r) => REGION_NAMES[r]).filter(Boolean))].join(', ');
+  return `<div class="card muscle-card">
+    ${bodyMap(t)}
+    <div class="legend">
+      ${t.p.length ? `<div><span class="sw p"></span><b>מרגישים בעיקר:</b> ${names(t.p)}</div>` : ''}
+      ${t.s.length ? `<div><span class="sw s"></span><b>עובדים גם:</b> ${names(t.s)}</div>` : ''}
+    </div>
+  </div>`;
+}
+const miniMap = (exId) => `<button class="mini-map" data-a="muscles" data-id="${exId}" aria-label="אילו שרירים עובדים">${bodyMap(targetsFor(exById(exId)), { size: 'sm' })}</button>`;
 
 /* ---------------- icons ---------------- */
 const I = {
@@ -183,7 +197,7 @@ function viewRoutineEdit() {
     return `
     <div class="card ex-edit">
       <div class="ex-edit-top">
-        <div><b>${esc(ex.name)}</b> ${chip(ex.muscle)}</div>
+        <div class="ex-title">${miniMap(x.exId)}<div><b>${esc(ex.name)}</b> ${chip(ex.muscle)}</div></div>
         <div class="row">
           <button class="icon-btn" data-a="edit-move" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="למעלה">${I.up}</button>
           <button class="icon-btn" data-a="edit-move" data-i="${i}" data-d="1" ${i === r.exercises.length - 1 ? 'disabled' : ''} aria-label="למטה">${I.down}</button>
@@ -231,7 +245,7 @@ function viewWorkout() {
     return `
     <div class="card wex">
       <div class="wex-top">
-        <div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${esc(info.name)}</b> ${chip(info.muscle)}</div>
+        <div class="ex-title">${miniMap(ex.exId)}<div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${esc(info.name)}</b> ${chip(info.muscle)}</div></div>
         <div class="row">
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="-1" ${ei === 0 ? 'disabled' : ''} aria-label="למעלה">${I.up}</button>
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="1" ${ei === a.exercises.length - 1 ? 'disabled' : ''} aria-label="למטה">${I.down}</button>
@@ -387,6 +401,13 @@ function viewProgress() {
     (info.secondary || []).forEach((s) => { per[s] = (per[s] || 0) + n * 0.5; });
   }));
   const maxPer = Math.max(1, ...Object.values(per));
+  const heat = {};
+  mine.filter((w) => w.startedAt >= now - 7 * DAY).forEach((w) => w.exercises.forEach((x) => {
+    const n = doneSets(x).length; if (!n) return;
+    const t = targetsFor(exById(x.exId));
+    t.p.forEach((r) => { heat[r] = (heat[r] || 0) + n; });
+    t.s.forEach((r) => { heat[r] = (heat[r] || 0) + n * 0.5; });
+  }));
   const usedEx = [...new Set(mine.flatMap((w) => w.exercises.filter((x) => doneSets(x).length).map((x) => x.exId)))];
   if (!S.progressEx || !usedEx.includes(S.progressEx)) {
     const counts = {};
@@ -407,6 +428,7 @@ function viewProgress() {
   </div>
   <div class="card">
     <div class="chart-title"><b>סטים לפי שריר — 7 ימים אחרונים</b></div>
+    ${Object.keys(heat).length ? `<div class="heat-wrap">${bodyHeat(heat)}<div class="heat-legend"><span>פחות</span><i></i><span>יותר</span></div></div>` : ''}
     ${Object.keys(per).length ? MUSCLES.filter((m) => per[m.id]).sort((a, b) => per[b.id] - per[a.id]).map((m) => `
       <div class="hbar"><span class="hbar-label">${m.name}</span>
         <div class="hbar-track"><div class="hbar-fill" style="width:${(per[m.id] / maxPer) * 100}%;background:${m.color}"></div></div>
@@ -432,7 +454,7 @@ function exListHtml(selectable) {
   myWorkouts().forEach((w) => w.exercises.forEach((x) => { if (doneSets(x).length) sessionsCount[x.exId] = (sessionsCount[x.exId] || 0) + 1; }));
   return list.map((x) => `
     <div class="ex-row ${sel.includes(x.id) ? 'selected' : ''}" data-a="${selectable ? 'pick-toggle' : 'nav'}" data-id="${x.id}" data-h="#/ex/${x.id}">
-      <span class="ex-dot" style="background:${muscle(x.muscle).color}"></span>
+      <span class="row-map">${bodyMap(targetsFor(x), { size: 'sm' })}</span>
       <div class="ex-row-main"><b>${esc(x.name)}</b><span class="muted small">${muscle(x.muscle).name} · ${EQUIPMENT[x.equipment] || ''}${sessionsCount[x.id] ? ` · ${sessionsCount[x.id]} אימונים` : ''}${x.builtin ? '' : ' · שלי'}</span></div>
       ${selectable ? `<span class="tick">${sel.includes(x.id) ? sel.indexOf(x.id) + 1 : ''}</span>` : ''}
     </div>`).join('');
@@ -458,6 +480,8 @@ function viewExerciseDetail(id) {
     <h1>${esc(x.name)}</h1>
   </div>
   <div class="chips">${chip(x.muscle)}${(x.secondary || []).map((s) => `<span class="mchip soft" style="--c:${muscle(s).color}">${muscle(s).name}</span>`).join('')}<span class="mchip plain">${EQUIPMENT[x.equipment] || ''}</span></div>
+  ${muscleCard(x)}
+  <h2 class="sub-h">ההתקדמות שלך</h2>
   ${exerciseProgress(id)}
   ${x.builtin ? '' : `<button class="btn danger-soft" data-a="delete-ex" data-id="${x.id}">מחיקת התרגיל</button>`}
 `;
@@ -565,6 +589,11 @@ function modalHtml() {
         <button class="btn wide" data-a="dup-routine" data-id="${m.id}">שכפול</button>
         <button class="btn wide danger-soft" data-a="del-routine" data-id="${m.id}">מחיקה</button>
       </div>`;
+  } else if (m.type === 'muscles') {
+    const x = exById(m.id);
+    body = `<div class="modal-head"><h2>${esc(x.name)}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      ${muscleCard(x)}
+      <div class="modal-foot"><button class="btn" data-a="nav" data-h="#/ex/${x.id}">לעמוד התרגיל</button><button class="btn primary" data-a="close-modal">סגירה</button></div>`;
   } else if (m.type === 'join') {
     body = `<p class="confirm-text">הוזמנת להצטרף למשפחה אחרת ב-LiftLog. להצטרף? האימונים, התבניות והתרגילים שלך יעברו איתך.</p>
       <div class="modal-foot"><button class="btn" data-a="join-no">לא עכשיו</button><button class="btn primary" data-a="join-yes">הצטרפות</button></div>`;
@@ -769,6 +798,7 @@ document.addEventListener('click', async (e) => {
       startWorkout({ name: r.name, routineId: r.id, exercises: r.exercises.map((x) => ({ exId: x.exId, sets: makeSets(x.sets, x.reps, x.weight) })) });
       break;
     }
+    case 'muscles': e.stopPropagation(); S.modal = { type: 'muscles', id: d.id }; rerender(); break;
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
       const r = S.routines.find((x) => x.id === d.id);
