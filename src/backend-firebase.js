@@ -137,6 +137,11 @@ export function createFirebaseBackend(config) {
       const f = await getDoc(doc(db, 'families', familyId));
       return f.data().name; // caller copies personal data over, then reloads
     },
+    async getProfile() {
+      const snap = await getDoc(doc(db, 'users', me.uid));
+      return (snap.exists() && snap.data().fitness) || null;
+    },
+    saveProfile: (pr) => setDoc(doc(db, 'users', me.uid), { fitness: pr }, { merge: true }),
     renameFamily: (name) => updateDoc(doc(db, 'families', familyId), { name }),
     async leaveFamily() {
       await updateDoc(doc(db, 'families', familyId), { memberUids: arrayRemove(me.uid) });

@@ -43,6 +43,8 @@ export function createDemoBackend() {
       return `${location.origin}${location.pathname}#/join?token=demo-${Math.random().toString(36).slice(2, 12)}`;
     },
     async acceptInvite() { throw new Error('הזמנות עובדות רק כשהאתר מחובר ל-Firebase'); },
+    async getProfile() { try { return JSON.parse(localStorage.getItem(K('profile')) || 'null'); } catch { return null; } },
+    async saveProfile(pr) { try { localStorage.setItem(K('profile'), JSON.stringify(pr)); } catch {} },
     async renameFamily(name) { family = { ...family, name }; emit(); },
     async leaveFamily() { throw new Error('לא זמין במצב הדגמה'); },
   };

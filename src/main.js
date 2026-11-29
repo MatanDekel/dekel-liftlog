@@ -3,6 +3,7 @@ import { MUSCLES, EQUIPMENT, BUILTIN_EXERCISES } from './exercises.js';
 import { createDemoBackend } from './backend-demo.js';
 import { lineChart, barChart } from './charts.js';
 import { bodyMap, bodyHeat, targetsFor, REGION_NAMES } from './bodymap.js';
+import { PROGRAMS, LEVELS, HOME_EQUIPMENT, recommend, adaptWorkout, tipsFor } from './programs.js';
 
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -39,6 +40,7 @@ const S = {
   active: null, edit: null, modal: null, rest: null,
   progressEx: null, progressMetric: 'e1rm', exFilter: 'all', exSearch: '',
   error: null,
+  profile: null, profileLoaded: false, ob: null,
 };
 let backend;
 let unsubs = [];
@@ -104,6 +106,7 @@ const I = {
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  plan: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 14h7M8.5 18h4"/></svg>',
   trophy: '🏆',
   back: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
 };
@@ -146,6 +149,11 @@ function viewHome() {
       <div class="muted">${wk ? `השבוע התאמנת ${wk} ${wk === 1 ? 'פעם' : 'פעמים'} — יופי!` : 'עוד לא התאמנת השבוע. זה הזמן!'}</div>
     </div>
   </section>
+  ${(() => { const r = recommend(S.profile)[0]; return r && !S.routines.some((x) => x.programId) ? `
+    <div class="card rec-card" data-a="nav" data-h="#/program/${r.program.id}">
+      <div><span class="muted small">מומלץ בשבילך</span><div><b>${esc(r.program.name)}</b></div><span class="muted small">${r.program.workouts.length} אימונים · כ־${r.program.minutes} דק׳</span></div>
+      <button class="btn">לתוכנית ←</button>
+    </div>` : ''; })()}
   ${S.active ? `
     <div class="card active-card" data-a="nav" data-h="#/workout">
       <div><b>אימון בתהליך:</b> ${esc(S.active.name)}<div class="muted small">התחלת לפני <span data-elapsed>${clock(Date.now() - S.active.startedAt)}</span></div></div>
@@ -514,6 +522,10 @@ function viewFamily() {
       ${S.members.length > 1 ? '<button class="btn danger-soft" data-a="leave">יציאה מהמשפחה</button>' : ''}
     </div>
   </div>
+  ${S.profile ? `<div class="card profile-sum">
+    <div><span class="muted small">פרטי כושר</span><div><b>${esc(profileSummary(S.profile))}</b></div></div>
+    <button class="btn ghost" data-a="ob-edit">עדכון</button>
+  </div>` : ''}
   <div class="card">
     <h2>הגדרות</h2>
     <div class="field"><span>זמן מנוחה בין סטים</span>
@@ -523,6 +535,131 @@ function viewFamily() {
     </div>
   </div>
   ${backend.mode === 'demo' ? '<p class="muted small center">מצב הדגמה — הנתונים נשמרים רק בדפדפן הזה.</p>' : ''}`;
+}
+
+
+/* ---------------- onboarding & programs ---------------- */
+const repsText = (exId, sets, reps) => {
+  const n = exById(exId).name;
+  if (n.includes('(דקות)')) return `${reps} דק׳`;
+  if (n.includes('(שניות)')) return `${sets} × ${reps} שנ׳`;
+  return `${sets} × ${reps}`;
+};
+const profileSummary = (pr) => [
+  `גיל ${pr.age}`, LEVELS[pr.level]?.name,
+  pr.place === 'gym' ? 'במכון' : 'בבית',
+  pr.place === 'home' ? ((pr.equipment || []).length ? pr.equipment.map((e) => HOME_EQUIPMENT[e]?.name).join(', ') : 'בלי ציוד') : '',
+].filter(Boolean).join(' · ');
+
+function viewOnboarding() {
+  const o = S.ob;
+  const total = o.place === 'gym' ? 3 : 4;
+  const head = `
+    <div class="ob-top">
+      ${o.step > 0 ? `<button class="icon-btn" data-a="ob-back" aria-label="חזרה">${I.back}</button>` : '<span></span>'}
+      <div class="ob-progress"><div style="width:${((o.step + 1) / total) * 100}%"></div></div>
+      ${S.profile ? '<button class="btn ghost" data-a="ob-cancel">ביטול</button>' : '<span class="muted small">' + (o.step + 1) + '/' + total + '</span>'}
+    </div>`;
+  let body = '';
+  if (o.step === 0) {
+    body = `
+      <h1>${S.profile ? 'עדכון פרטי הכושר' : 'ברוכים הבאים ל‑LiftLog! 👋'}</h1>
+      <p class="muted">כמה שאלות קצרות, ונמליץ לך על תוכניות אימון שמתאימות בדיוק לך.</p>
+      <label class="field ob-field"><span>בן/בת כמה את/ה?</span>
+        <input data-f="ob-age" class="ob-age" value="${esc(o.age ?? '')}" inputmode="numeric" maxlength="3" placeholder="גיל"></label>
+      <button class="btn primary big wide" data-a="ob-next" ${validAge(o.age) ? '' : 'disabled'}>המשך</button>`;
+  } else if (o.step === 1) {
+    body = `<h1>מה רמת הכושר שלך?</h1>
+      <div class="ob-options">${Object.entries(LEVELS).map(([k, v]) => `
+        <button class="ob-card ${o.level === k ? 'on' : ''}" data-a="ob-pick" data-k="level" data-v="${k}">
+          <span class="ob-emoji">${{ beginner: '🌱', intermediate: '🌿', advanced: '🌳' }[k]}</span>
+          <span><b>${v.name}</b><small>${v.desc}</small></span></button>`).join('')}</div>`;
+  } else if (o.step === 2) {
+    body = `<h1>איפה את/ה מתאמן/ת?</h1>
+      <div class="ob-options">
+        <button class="ob-card ${o.place === 'home' ? 'on' : ''}" data-a="ob-pick" data-k="place" data-v="home"><span class="ob-emoji">🏠</span><span><b>בבית</b><small>עם מה שיש בבית — גם בלי ציוד בכלל</small></span></button>
+        <button class="ob-card ${o.place === 'gym' ? 'on' : ''}" data-a="ob-pick" data-k="place" data-v="gym"><span class="ob-emoji">🏋️</span><span><b>במכון כושר</b><small>מכונות, מוטות ומשקולות</small></span></button>
+      </div>`;
+  } else {
+    const eq = o.equipment;
+    body = `<h1>איזה ציוד יש לך בבית?</h1>
+      <p class="muted">אפשר לבחור כמה. כיסא יציב וקיר יש בכל בית 🙂</p>
+      <div class="ob-grid">${Object.entries(HOME_EQUIPMENT).map(([k, v]) => `
+        <button class="ob-chip ${eq.includes(k) ? 'on' : ''}" data-a="ob-eq" data-v="${k}"><span>${v.icon}</span>${v.name}</button>`).join('')}
+        <button class="ob-chip ${o.noEq ? 'on' : ''}" data-a="ob-eq" data-v="none"><span>🙅</span>אין לי ציוד</button>
+      </div>
+      <button class="btn primary big wide" data-a="ob-finish" ${eq.length || o.noEq ? '' : 'disabled'}>סיום — להמלצות שלי</button>`;
+  }
+  return `<div class="onboarding">${head}<div class="ob-body">${body}</div></div>`;
+}
+const validAge = (a) => { const n = num(a); return n != null && n >= 12 && n <= 100; };
+
+function programCard(r, i) {
+  const pr = r.program;
+  return `
+  <div class="card program ${i === 0 ? 'best' : ''}" data-a="nav" data-h="#/program/${pr.id}">
+    ${i === 0 ? '<span class="best-badge">הכי מתאים לך</span>' : ''}
+    <h3>${esc(pr.name)}</h3>
+    <p class="muted small prog-meta">${pr.days === 6 ? '3–6' : pr.days === 2 ? '2–3' : pr.days} אימונים בשבוע · כ־${pr.minutes} דק׳ · ${pr.workouts.length} אימונים בתוכנית</p>
+    <p class="small">${esc(pr.desc)}</p>
+    <ul class="reasons">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  </div>`;
+}
+
+function viewPrograms() {
+  const pr = S.profile;
+  if (!pr) return '';
+  const recs = recommend(pr);
+  const recIds = new Set(recs.map((r) => r.program.id));
+  const others = PROGRAMS.filter((p) => !recIds.has(p.id));
+  return `
+  <h1>תוכניות אימון</h1>
+  <div class="card profile-sum">
+    <div><span class="muted small">הפרטים שלך</span><div><b>${esc(profileSummary(pr))}</b></div></div>
+    <button class="btn ghost" data-a="ob-edit">עדכון</button>
+  </div>
+  <details class="card tips"><summary><b>💡 טיפים בשבילך</b></summary><ul>${tipsFor(pr).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>
+  <div class="section-head"><h2>מומלץ בשבילך</h2></div>
+  ${recs.length ? recs.map(programCard).join('') : `<div class="card empty"><p>לא מצאנו תוכנית שמתאימה בדיוק לפרטים האלה. אפשר לעדכן את הציוד או את הרמה, או לבחור מהרשימה למטה.</p></div>`}
+  ${others.length ? `<details class="others"><summary>תוכניות נוספות (${others.length})</summary>
+    ${others.map((p) => programCard({ program: p, reasons: [`${p.place === 'gym' ? 'במכון' : 'בבית'} · לרמת ${p.levels.map((l) => LEVELS[l].name).join(' / ')}${p.requires.length ? ' · צריך: ' + p.requires.map((q) => HOME_EQUIPMENT[q].name).join(', ') : ''}`] }, 1)).join('')}
+  </details>` : ''}`;
+}
+
+function viewProgramDetail(id) {
+  const pr = PROGRAMS.find((p) => p.id === id);
+  if (!pr) return `<div class="card empty"><p>התוכנית לא נמצאה.</p></div>`;
+  const prof = S.profile;
+  const adapted = pr.workouts.map((w) => ({ ...w, list: adaptWorkout(w, prof) }));
+  const P = new Set(), Sx = new Set();
+  adapted.forEach((w) => w.list.forEach((x) => { const t = targetsFor(exById(x.exId)); t.p.forEach((r) => P.add(r)); t.s.forEach((r) => Sx.add(r)); }));
+  P.forEach((r) => Sx.delete(r));
+  const added = S.routines.some((r) => r.programId === pr.id);
+  return `
+  <div class="page-head">
+    <button class="icon-btn" data-a="nav" data-h="#/programs" aria-label="חזרה">${I.back}</button>
+    <h1>${esc(pr.name)}</h1>
+  </div>
+  <p>${esc(pr.desc)}</p>
+  <div class="card workout-stats wide-stats">
+    <div><span class="muted small">בשבוע</span><b>${pr.days === 6 ? '3–6' : pr.days === 2 ? '2–3' : pr.days} אימונים</b></div>
+    <div><span class="muted small">משך</span><b>~${pr.minutes} דק׳</b></div>
+    <div><span class="muted small">רמה</span><b>${pr.levels.map((l) => LEVELS[l].name).join(' / ')}</b></div>
+  </div>
+  <div class="card muscle-card">${bodyMap({ p: [...P], s: [...Sx] })}<p class="muted small center">השרירים שהתוכנית עובדת עליהם</p></div>
+  <p class="muted small">${pr.workouts.length > 1 ? `מחליפים בין האימונים ${pr.workouts.map((w) => w.name).join(' ← ')}, עם יום מנוחה לפחות בין אימון לאימון.` : 'חוזרים על האימון, עם יום מנוחה לפחות ביניהם.'} מנוחה של 45–90 שניות בין סטים.</p>
+  ${adapted.map((w, wi) => `
+    <div class="card">
+      <div class="wex-top"><h3>אימון ${esc(w.name)} — ${esc(w.title)}</h3></div>
+      ${w.list.map((x) => `
+        <div class="ex-row plain" data-a="muscles" data-id="${x.exId}">
+          <span class="row-map">${bodyMap(targetsFor(exById(x.exId)), { size: 'sm' })}</span>
+          <div class="ex-row-main"><b>${esc(exById(x.exId).name)}</b>${x.swappedFrom ? `<span class="muted small">במקום ${esc(exById(x.swappedFrom).name)} (אין מזרן)</span>` : `<span class="muted small">${muscle(exById(x.exId).muscle).name}</span>`}</div>
+          <b class="reps">${repsText(x.exId, x.sets, x.reps)}</b>
+        </div>`).join('')}
+      <button class="btn primary wide" data-a="prog-start" data-id="${pr.id}" data-w="${wi}">התחלת אימון ${esc(w.name)} עכשיו</button>
+    </div>`).join('')}
+  <button class="btn wide big" data-a="prog-add" data-id="${pr.id}" ${added ? 'disabled' : ''}>${added ? '✓ התוכנית כבר בתבניות שלך' : '+ הוספת התוכנית לתבניות שלי'}</button>`;
 }
 
 /* ---------------- modals ---------------- */
@@ -613,6 +750,7 @@ function toast(msg) {
 const TABS = [
   { id: 'home', name: 'אימון', icon: I.dumbbell },
   { id: 'history', name: 'היסטוריה', icon: I.clock },
+  { id: 'programs', name: 'תוכניות', icon: I.plan },
   { id: 'progress', name: 'התקדמות', icon: I.chart },
   { id: 'exercises', name: 'תרגילים', icon: I.list },
 ];
@@ -622,6 +760,12 @@ function render() {
   if (!S.ready) return;
   if (!S.user) { app.innerHTML = viewLogin(); return; }
   const r = route();
+  if (!S.profileLoaded) return; // wait for the saved fitness profile before drawing pages
+  if ((!S.profile || r.name === 'onboarding')) {
+    if (!S.ob) S.ob = { step: 0, age: S.profile?.age ?? '', level: S.profile?.level, place: S.profile?.place, equipment: [...(S.profile?.equipment || [])], noEq: S.profile ? !(S.profile.equipment || []).length : false };
+    app.innerHTML = viewOnboarding() + modalHtml();
+    return;
+  }
   let content;
   switch (r.name) {
     case 'history': content = viewHistory(); break;
@@ -631,6 +775,8 @@ function render() {
     case 'w': content = viewWorkoutDetail(r.id); break;
     case 'workout': content = viewWorkout(); break;
     case 'family': content = viewFamily(); break;
+    case 'programs': content = viewPrograms(); break;
+    case 'program': content = viewProgramDetail(r.id); break;
     case 'routine':
       if (!S.edit || S.edit.routeId !== r.id) {
         const src = r.id !== 'new' && S.routines.find((x) => x.id === r.id);
@@ -639,7 +785,7 @@ function render() {
       content = viewRoutineEdit(); break;
     default: content = viewHome();
   }
-  const tabFor = { ex: 'exercises', w: 'history', workout: 'home', routine: 'home', family: '' }[r.name] ?? r.name;
+  const tabFor = { ex: 'exercises', w: 'history', workout: 'home', routine: 'home', family: '', program: 'programs' }[r.name] ?? r.name;
   const scroll = window.scrollY;
   app.innerHTML = `
     <header class="topbar">
@@ -799,6 +945,38 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'muscles': e.stopPropagation(); S.modal = { type: 'muscles', id: d.id }; rerender(); break;
+    case 'ob-next': if (validAge(S.ob.age)) { S.ob.age = Math.round(num(S.ob.age)); S.ob.step = 1; render(); } break;
+    case 'ob-back': S.ob.step = Math.max(0, S.ob.step - 1); render(); break;
+    case 'ob-cancel': S.ob = null; go('#/programs'); break;
+    case 'ob-edit': S.ob = null; go('#/onboarding'); break;
+    case 'ob-pick':
+      S.ob[d.k] = d.v; render();
+      setTimeout(() => {
+        if (d.k === 'place' && d.v === 'gym') finishOnboarding();
+        else { S.ob.step++; render(); }
+      }, 180);
+      break;
+    case 'ob-eq': {
+      const o = S.ob;
+      if (d.v === 'none') { o.noEq = !o.noEq; if (o.noEq) o.equipment = []; }
+      else { o.noEq = false; const i = o.equipment.indexOf(d.v); if (i >= 0) o.equipment.splice(i, 1); else o.equipment.push(d.v); }
+      render(); break;
+    }
+    case 'ob-finish': finishOnboarding(); break;
+    case 'prog-start': {
+      const pr = PROGRAMS.find((p) => p.id === d.id); const w = pr.workouts[+d.w];
+      startWorkout({ name: `${pr.short} — ${w.name}`, exercises: adaptWorkout(w, S.profile).map((x) => ({ exId: x.exId, sets: makeSets(x.sets, x.reps, '') })) });
+      break;
+    }
+    case 'prog-add': {
+      const pr = PROGRAMS.find((p) => p.id === d.id); const now = Date.now();
+      const rs = pr.workouts.map((w, i) => ({
+        id: newId() + i, name: `${pr.short} — ${w.name}: ${w.title}`, createdAt: now + i, createdBy: S.user.uid, programId: pr.id,
+        exercises: adaptWorkout(w, S.profile).map((x) => ({ exId: x.exId, sets: x.sets, reps: x.reps, weight: '' })),
+      }));
+      await backend.putMany('routines', rs);
+      toast(`נוספו ${rs.length} אימונים לתבניות שלך 💪`); go('#/home'); break;
+    }
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
       const r = S.routines.find((x) => x.id === d.id);
@@ -942,12 +1120,14 @@ document.addEventListener('input', (e) => {
   else if (f === 'edit-name') S.edit.name = t.value;
   else if (f === 'edit-ex') S.edit.exercises[+d.i][d.k] = t.value;
   else if (f === 'ex-search') { S.exSearch = t.value; renderList(); }
+  else if (f === 'ob-age') { S.ob.age = t.value.replace(/\D/g, ''); const b = $('[data-a="ob-next"]'); if (b) b.disabled = !validAge(S.ob.age); }
 });
 document.addEventListener('change', (e) => {
   if (e.target.dataset?.f === 'progress-ex') { S.progressEx = e.target.value; rerender(); }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && S.modal) { S.modal = null; rerender(); }
+  if (e.key === 'Enter' && e.target.dataset?.f === 'ob-age') $('[data-a="ob-next"]')?.click();
   if (e.key === 'Enter' && e.target.dataset?.f === 'set') {
     const row = e.target.closest('.set');
     if (e.target.dataset.k === 'w') row.querySelectorAll('input')[1].focus();
@@ -955,6 +1135,14 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('hashchange', () => { if (route().name !== 'routine') S.edit = null; window.scrollTo(0, 0); render(); });
+
+async function finishOnboarding() {
+  const o = S.ob;
+  const pr = { age: Math.round(num(o.age)), level: o.level, place: o.place, equipment: o.place === 'home' ? [...o.equipment] : [], updatedAt: Date.now() };
+  S.profile = pr; S.ob = null;
+  try { await backend.saveProfile(pr); } catch (err) { toast('שגיאה בשמירה: ' + err.message); }
+  go('#/programs');
+}
 
 /* ---------------- invites ---------------- */
 function readInviteToken() {
@@ -1014,14 +1202,16 @@ async function boot() {
     const prevUid = S.user?.uid;
     S.user = st.user; S.family = st.family || null; S.members = st.members || []; S.error = st.error || null;
     S.ready = true;
-    if (!S.user) { unsubs.forEach((u) => u()); unsubs = []; S.routines = []; S.workouts = []; S.customEx = []; render(); hideLoader(); return; }
+    if (!S.user) { unsubs.forEach((u) => u()); unsubs = []; S.profile = null; S.profileLoaded = false; S.ob = null; S.routines = []; S.workouts = []; S.customEx = []; render(); hideLoader(); return; }
     if (prevUid !== S.user.uid || !unsubs.length) {
       unsubs.forEach((u) => u());
       S.active = ls.get(activeKey(), null);
-      let pending = 3;
+      let pending = 4;
+      S.profileLoaded = false;
       const done = () => { if (--pending === 0) { S.dataReady = true; hideLoader(); afterData(); } };
       const sub = (coll, key) => { let first = true; return backend.subscribe(coll, (arr) => { S[key] = arr; if (first) { first = false; done(); } rerender(); }); };
       unsubs = [sub('routines', 'routines'), sub('workouts', 'workouts'), sub('exercises', 'customEx')];
+      backend.getProfile().catch(() => null).then((pr) => { S.profile = pr; S.profileLoaded = true; done(); rerender(); });
     } else rerender();
   });
 }
