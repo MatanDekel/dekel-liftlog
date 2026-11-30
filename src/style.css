@@ -315,3 +315,15 @@ input:focus, .select:focus { border-color: var(--primary-dark); }
 .actions-row .btn { flex: 1; }
 .ex-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .routine { cursor: pointer; }
+
+/* share / import */
+.share-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; max-height: 40vh; overflow-y: auto; }
+.share-item { display: flex; align-items: center; gap: 12px; text-align: right; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; }
+.share-item span:last-child { display: flex; flex-direction: column; }
+.share-item.on { border-color: var(--primary-dark); background: #EAF6EF; }
+.share-item.on .tick { background: var(--primary-dark); border-color: var(--primary-dark); color: white; }
+.import-card { margin-top: 10px; }
+.import-ex { list-style: none; padding: 0; margin: 8px 0 0; }
+.import-ex li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: 15px; }
+.import-ex b { white-space: nowrap; }
+.import-code { font-family: inherit; resize: vertical; font-size: 14px; }

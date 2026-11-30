@@ -174,7 +174,11 @@ function viewHome() {
     <button class="btn primary big wide" data-a="start-empty">+ התחלת אימון ריק</button>`}
   <div class="section-head">
     <h2>התבניות שלי</h2>
-    <button class="btn ghost" data-a="nav" data-h="#/routine/new">+ תבנית חדשה</button>
+    <div class="row">
+      ${routines.length ? '<button class="btn ghost" data-a="share">📤 שיתוף</button>' : ''}
+      <button class="btn ghost" data-a="import-open">📥 ייבוא</button>
+      <button class="btn ghost" data-a="nav" data-h="#/routine/new">+ חדשה</button>
+    </div>
   </div>
   ${routines.length ? `<div class="grid">${routines.map((r) => {
     const muscles = [...new Set(r.exercises.map((x) => exById(x.exId).muscle))];
@@ -510,31 +514,13 @@ function viewExerciseDetail(id) {
 }
 
 function viewFamily() {
-  const owner = S.family?.ownerUid === S.user?.uid;
   const rest = restDefault();
   return `
-  <h1>פרופיל ומשפחה</h1>
+  <h1>פרופיל והגדרות</h1>
   <div class="card profile">
     ${S.user.photoURL ? `<img src="${esc(S.user.photoURL)}" alt="" class="avatar lg" referrerpolicy="no-referrer">` : `<div class="avatar lg">${esc((S.user.displayName || '?')[0])}</div>`}
     <div><b>${esc(S.user.displayName || '')}</b><div class="muted small">${esc(S.user.email || '')}</div></div>
     <button class="btn ghost" data-a="signout">התנתקות</button>
-  </div>
-  <div class="card">
-    <div class="section-head"><h2>המשפחה</h2></div>
-    ${owner ? `<label class="field"><span>שם המשפחה</span><div class="row gap"><input data-f="fam-name" value="${esc(S.family?.name || '')}"><button class="btn" data-a="fam-rename">שמירה</button></div></label>`
-      : `<p><b>${esc(S.family?.name || '')}</b></p>`}
-    <div class="members">
-      ${S.members.map((m) => `
-        <div class="member">
-          ${m.photoURL ? `<img src="${esc(m.photoURL)}" alt="" class="avatar" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((m.displayName || '?')[0])}</div>`}
-          <div><b>${esc(m.displayName || '')}</b>${m.uid === S.family?.ownerUid ? ' <span class="mchip plain">מנהל/ת</span>' : ''}<div class="muted small">${esc(m.email || '')}</div></div>
-        </div>`).join('')}
-    </div>
-    <p class="muted small">בני המשפחה חולקים את התבניות ואת התרגילים המותאמים. כל אחד רואה את האימונים וההתקדמות של עצמו.</p>
-    <div class="row gap wrap">
-      <button class="btn primary" data-a="invite">+ הזמנת בן/בת משפחה</button>
-      ${S.members.length > 1 ? '<button class="btn danger-soft" data-a="leave">יציאה מהמשפחה</button>' : ''}
-    </div>
   </div>
   ${S.profile ? `<div class="card profile-sum">
     <div><span class="muted small">פרטי כושר</span><div><b>${esc(profileSummary(S.profile))}</b></div></div>
@@ -595,6 +581,7 @@ function viewRoutineDetail(id) {
     <p class="muted small">לחיצה על תרגיל מציגה את השרירים ודגשים לביצוע נכון.</p>
   </div>
   <div class="row gap wrap">
+    <button class="btn" data-a="share" data-id="${r.id}">📤 שיתוף</button>
     <button class="btn" data-a="dup-routine" data-id="${r.id}">שכפול</button>
     <button class="btn danger-soft" data-a="del-routine" data-id="${r.id}">מחיקת התבנית</button>
   </div>`;
@@ -768,23 +755,51 @@ function modalHtml() {
         ${m.offerUpdate ? '<button class="btn" data-a="summary-update-routine">עדכון התבנית</button>' : ''}
         <button class="btn primary" data-a="close-modal">סגירה</button>
       </div>`;
-  } else if (m.type === 'invite') {
-    const text = `הצטרפו אליי ל-LiftLog, יומן האימונים שלנו 💪 ${m.url}`;
+  } else if (m.type === 'share') {
+    const rs = [...S.routines].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    const link = m.selected.length ? shareLink(m.selected) : '';
+    const text = `הכנתי לך אימון ב-LiftLog 💪 פותחים את הקישור והוא נכנס לתבניות שלך: ${link}`;
     body = `
-      <div class="modal-head"><h2>הזמנת בן/בת משפחה</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
-      <p class="muted small">שלחו את הקישור. הוא תקף ל-7 ימים ולשימוש אחד.</p>
-      <input class="search" readonly dir="ltr" value="${esc(m.url)}" id="invite-url">
-      <div class="row gap wrap">
-        <button class="btn" data-a="copy-invite">העתקה</button>
-        ${navigator.share ? '<button class="btn" data-a="share-invite">שיתוף</button>' : ''}
-        <a class="btn whatsapp" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp</a>
-      </div>
-      ${backend.mode === 'demo' ? '<p class="muted small">במצב הדגמה הקישור לדוגמה בלבד.</p>' : ''}`;
+      <div class="modal-head"><h2>שיתוף אימונים</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      <p class="muted small">בוחרים תבניות ושולחים קישור. מי שפותח/ת אותו מתחבר/ת ומקבל/ת עותק משלו/ה של האימונים.</p>
+      <div class="share-list">${rs.map((r) => `
+        <button class="share-item ${m.selected.includes(r.id) ? 'on' : ''}" data-a="share-toggle" data-id="${r.id}">
+          <span class="tick">${m.selected.includes(r.id) ? '✓' : ''}</span>
+          <span><b>${esc(r.name)}</b><small class="muted">${r.exercises.length} תרגילים</small></span>
+        </button>`).join('')}</div>
+      ${link ? `
+        <input class="search" readonly dir="ltr" value="${esc(link)}" id="share-url">
+        <div class="row gap wrap">
+          <button class="btn" data-a="copy-share">העתקה</button>
+          ${navigator.share ? '<button class="btn" data-a="native-share">שיתוף</button>' : ''}
+          <a class="btn whatsapp" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>` : '<p class="muted center">בחר/י לפחות תבנית אחת</p>'}`;
+  } else if (m.type === 'import') {
+    const data = m.data;
+    body = `
+      <div class="modal-head"><h2>📥 קיבלת ${data.routines.length > 1 ? `${data.routines.length} אימונים` : 'אימון'}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      ${data.routines.map((r) => `
+        <div class="card import-card">
+          <h3>${esc(r.name)}</h3>
+          <ul class="import-ex">${r.exercises.map((x) => {
+            const c = data.custom.find((e) => e.id === x.exId);
+            const name = c ? c.name : exById(x.exId).name;
+            return `<li><span>${esc(name)}</span><b>${x.sets} × ${x.reps || '—'}${x.weight ? ` · ${fmtNum(x.weight)} ק״ג` : ''}</b></li>`;
+          }).join('')}</ul>
+        </div>`).join('')}
+      <div class="modal-foot"><button class="btn" data-a="close-modal">לא עכשיו</button><button class="btn primary" data-a="import-yes">הוספה לתבניות שלי</button></div>`;
+  } else if (m.type === 'import-paste') {
+    body = `
+      <div class="modal-head"><h2>ייבוא אימון</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      <p class="muted small">קיבלת קישור לאימון? מדביקים אותו כאן.</p>
+      <textarea id="import-code" class="search import-code" dir="ltr" rows="3" placeholder="https://dekel-liftlog.vercel.app/import?d=..."></textarea>
+      <div class="modal-foot"><button class="btn" data-a="close-modal">ביטול</button><button class="btn primary" data-a="import-paste-go">המשך</button></div>`;
   } else if (m.type === 'routine-menu') {
     body = `
       <div class="modal-head"><h2>${esc(S.routines.find((r) => r.id === m.id)?.name || '')}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
       <div class="menu">
         <button class="btn wide" data-a="nav" data-h="#/routine/${m.id}">עריכה</button>
+        <button class="btn wide" data-a="share" data-id="${m.id}">📤 שיתוף</button>
         <button class="btn wide" data-a="dup-routine" data-id="${m.id}">שכפול</button>
         <button class="btn wide danger-soft" data-a="del-routine" data-id="${m.id}">מחיקה</button>
       </div>`;
@@ -822,9 +837,7 @@ function modalHtml() {
       ${muscleCard(x)}
       ${cuesCard(x.id)}
       <div class="modal-foot"><button class="btn" data-a="nav" data-h="#/ex/${x.id}">לעמוד התרגיל</button><button class="btn primary" data-a="close-modal">סגירה</button></div>`;
-  } else if (m.type === 'join') {
-    body = `<p class="confirm-text">הוזמנת להצטרף למשפחה אחרת ב-LiftLog. להצטרף? האימונים, התבניות והתרגילים שלך יעברו איתך.</p>
-      <div class="modal-foot"><button class="btn" data-a="join-no">לא עכשיו</button><button class="btn primary" data-a="join-yes">הצטרפות</button></div>`;
+
   }
   return `<div class="modal-back" data-a="modal-back"><div class="modal ${m.type === 'picker' ? 'tall' : ''}" role="dialog">${body}</div></div>`;
 }
@@ -882,7 +895,7 @@ function render() {
   app.innerHTML = `
     <header class="topbar">
       <div class="brand"><img src="/icon.svg" alt="" onerror="this.style.display='none'"><span>LiftLog</span></div>
-      <button class="avatar-btn" data-a="nav" data-h="#/family" aria-label="פרופיל ומשפחה">
+      <button class="avatar-btn" data-a="nav" data-h="#/family" aria-label="פרופיל והגדרות">
         ${S.user.photoURL ? `<img src="${esc(S.user.photoURL)}" alt="" class="avatar" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((S.user.displayName || '?')[0])}</div>`}
       </button>
     </header>
@@ -1114,6 +1127,23 @@ document.addEventListener('click', async (e) => {
       toast(w.prs.length ? `${I.trophy} ${w.prs[0]}` : 'נשמר! ההתקדמות עודכנה');
       rerender(); break;
     }
+    case 'share': S.modal = { type: 'share', selected: d.id ? [d.id] : S.routines.map((r) => r.id) }; rerender(); break;
+    case 'share-toggle': { const sel = S.modal.selected; const i = sel.indexOf(d.id); if (i >= 0) sel.splice(i, 1); else sel.push(d.id); rerender(); break; }
+    case 'copy-share': { const inp = $('#share-url'); try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand?.('copy'); } toast('הקישור הועתק'); break; }
+    case 'native-share': try { await navigator.share({ title: 'אימון ב-LiftLog', text: 'הכנתי לך אימון ב-LiftLog 💪', url: $('#share-url').value }); } catch { /* cancelled */ } break;
+    case 'import-open': S.modal = { type: 'import-paste' }; rerender(); setTimeout(() => $('#import-code')?.focus(), 50); break;
+    case 'import-paste-go': {
+      try { S.modal = { type: 'import', data: parseShare($('#import-code').value) }; rerender(); } catch { toast('הקישור לא תקין — בדק/י שהעתקת את כולו'); }
+      break;
+    }
+    case 'import-yes': {
+      try {
+        const rs = await doImport(S.modal.data);
+        S.modal = null; toast(rs.length > 1 ? `נוספו ${rs.length} אימונים לתבניות שלך 💪` : 'האימון נוסף לתבניות שלך 💪');
+        go(rs.length === 1 ? `#/r/${rs[0].id}` : '#/home');
+      } catch (err) { toast('שגיאה בייבוא: ' + err.message); }
+      break;
+    }
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
       const r = S.routines.find((x) => x.id === d.id);
@@ -1229,15 +1259,6 @@ document.addEventListener('click', async (e) => {
     case 'delete-workout': confirmModal('למחוק את האימון מההיסטוריה?', async () => { await backend.del('workouts', d.id); go('#/history'); }, { yes: 'מחיקה', danger: true }); break;
     case 'metric': S.progressMetric = d.m; rerender(); break;
     // family
-    case 'fam-rename': { const v = $('[data-f="fam-name"]').value.trim(); if (v) { await backend.renameFamily(v); toast('נשמר'); } break; }
-    case 'invite':
-      try { const url = await backend.createInvite(); S.modal = { type: 'invite', url }; rerender(); } catch (err) { toast('שגיאה ביצירת הזמנה: ' + err.message); }
-      break;
-    case 'copy-invite': { const inp = $('#invite-url'); try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand?.('copy'); } toast('הקישור הועתק'); break; }
-    case 'share-invite': try { await navigator.share({ title: 'LiftLog', text: 'הצטרפו אליי ליומן האימונים שלנו 💪', url: S.modal.url }); } catch { /* cancelled */ } break;
-    case 'leave': confirmModal('לצאת מהמשפחה? תיפתח לך משפחה חדשה משלך.', () => backend.leaveFamily(), { yes: 'יציאה', danger: true }); break;
-    case 'join-yes': await doJoin(); break;
-    case 'join-no': try { sessionStorage.removeItem('pendingInvite'); } catch {} S.modal = null; rerender(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify({ routines: S.routines, workouts: myWorkouts(), exercises: S.customEx }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob); const link = document.createElement('a');
@@ -1282,30 +1303,66 @@ async function finishOnboarding() {
   S.profile = pr; S.ob = null;
   try { await backend.saveProfile(pr); } catch (err) { toast('שגיאה בשמירה: ' + err.message); }
   go('#/programs');
+  maybeShowImport();
 }
 
-/* ---------------- invites ---------------- */
-function readInviteToken() {
-  let token = new URLSearchParams(location.search).get('token');
-  if (!token && route().name === 'join') token = route().query.get('token');
-  if (token) {
-    try { sessionStorage.setItem('pendingInvite', token); } catch {}
+/* ---------------- sharing templates by link ---------------- */
+// Payload: { v:1, r:[[name, [[exId, sets, reps, weight], ...]], ...], x:[[id, name, muscle, equipment], ...] }
+function b64urlEncode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(s) {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+function shareLink(routineIds) {
+  const rs = routineIds.map((id) => S.routines.find((r) => r.id === id)).filter(Boolean);
+  const customIds = new Set(rs.flatMap((r) => r.exercises.map((x) => x.exId)).filter((id) => !BUILTIN_EXERCISES.some((b) => b.id === id)));
+  const payload = {
+    v: 1,
+    r: rs.map((r) => [r.name, r.exercises.map((x) => [x.exId, x.sets, num(x.reps) ?? '', num(x.weight) ?? ''])]),
+    x: [...customIds].map((id) => { const e = exById(id); return [e.id, e.name, e.muscle, e.equipment]; }),
+  };
+  return `${location.origin}/import?d=${b64urlEncode(JSON.stringify(payload))}`;
+}
+function parseShare(code) {
+  const str = String(code || '').trim();
+  const m = str.match(/[?&#]d=([A-Za-z0-9_-]+)/);
+  const d = m ? m[1] : str;
+  const p = JSON.parse(b64urlDecode(d));
+  if (p.v !== 1 || !Array.isArray(p.r) || !p.r.length) throw new Error('bad');
+  return {
+    routines: p.r.map(([name, ex]) => ({ name: String(name).slice(0, 80), exercises: ex.map(([exId, sets, reps, weight]) => ({ exId: String(exId), sets: Math.min(12, Math.max(1, +sets || 3)), reps: reps === '' ? '' : +reps, weight: weight === '' ? '' : +weight })) })),
+    custom: (p.x || []).map(([id, name, muscle, equipment]) => ({ id: String(id), name: String(name).slice(0, 60), muscle: String(muscle), equipment: String(equipment), secondary: [] })),
+  };
+}
+function readPendingImport() {
+  let d = null;
+  if (location.pathname.startsWith('/import')) d = new URLSearchParams(location.search).get('d');
+  if (!d && route().name === 'import') d = route().query.get('d');
+  if (d) {
+    try { sessionStorage.setItem('pendingImport', d); } catch {}
     history.replaceState(null, '', '/#/home');
   }
 }
-async function doJoin() {
-  let token = null; try { token = sessionStorage.getItem('pendingInvite'); sessionStorage.removeItem('pendingInvite'); } catch {}
-  S.modal = null;
-  if (!token) return rerender();
-  const carry = { workouts: myWorkouts(), routines: S.routines, exercises: S.customEx };
-  try {
-    unsubs.forEach((u) => u()); unsubs = [];
-    const name = await backend.acceptInvite(token);
-    for (const [coll, items] of Object.entries(carry)) if (items.length) await backend.putMany(coll, items);
-    ls.set('liftlog-joined', name);
-    location.replace('/#/family');
-    location.reload();
-  } catch (err) { toast(err.message); rerender(); }
+function maybeShowImport() {
+  if (!S.user || !S.profile || S.modal) return;
+  let d = null; try { d = sessionStorage.getItem('pendingImport'); } catch {}
+  if (!d) return;
+  try { sessionStorage.removeItem('pendingImport'); } catch {}
+  try { S.modal = { type: 'import', data: parseShare(d) }; } catch { toast('הקישור לא תקין'); return; }
+  rerender();
+}
+async function doImport(data) {
+  const now = Date.now();
+  const have = new Set(allExercises().map((x) => x.id));
+  const newEx = data.custom.filter((x) => !have.has(x.id)).map((x) => ({ ...x, createdBy: S.user.uid }));
+  if (newEx.length) { await backend.putMany('exercises', newEx); S.customEx = [...S.customEx, ...newEx]; }
+  const rs = data.routines.map((r, i) => ({ id: newId() + i, name: r.name, createdAt: now + i, createdBy: S.user.uid, imported: true, exercises: r.exercises }));
+  await backend.putMany('routines', rs);
+  return rs;
 }
 
 /* ---------------- loader ---------------- */
@@ -1327,7 +1384,7 @@ function hideLoader() {
 
 /* ---------------- boot ---------------- */
 async function boot() {
-  readInviteToken();
+  readPendingImport();
   const env = import.meta.env;
   const cfg = {
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -1356,12 +1413,6 @@ async function boot() {
   });
 }
 function afterData() {
-  const joined = ls.get('liftlog-joined', null);
-  if (joined) { ls.del('liftlog-joined'); toast(`הצטרפת ל"${joined}"! 🎉`); }
-  let pending = null; try { pending = sessionStorage.getItem('pendingInvite'); } catch {}
-  if (pending && backend.mode === 'firebase') {
-    const hasData = S.members.length > 1;
-    if (hasData) { S.modal = { type: 'join' }; rerender(); } else doJoin();
-  }
+  maybeShowImport();
 }
 boot();
