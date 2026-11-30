@@ -946,7 +946,10 @@ document.addEventListener('click', async (e) => {
     case 'nav': if (S.modal && !t.closest('.modal')) return; S.modal = null; go(d.h); break;
     case 'back': history.length > 1 ? history.back() : go('#/home'); break;
     case 'signin':
-      try { S.error = null; await backend.signIn(); } catch (err) { S.error = 'ההתחברות נכשלה: ' + (err.code || err.message); render(); }
+      try { S.error = null; await backend.signIn(); } catch (err) {
+        if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') break;
+        S.error = 'ההתחברות נכשלה: ' + (err.code || err.message); render();
+      }
       break;
     case 'signout': confirmModal('להתנתק?', async () => { S.modal = null; unsubs.forEach((u) => u()); unsubs = []; await backend.signOut(); }, { yes: 'התנתקות' }); break;
     case 'modal-back': if (e.target === t) { S.modal = null; render(); } break;

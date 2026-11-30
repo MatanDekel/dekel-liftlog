@@ -9,9 +9,6 @@ import {
   runTransaction, serverTimestamp, arrayUnion, arrayRemove, writeBatch, Timestamp,
 } from 'firebase/firestore';
 
-const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
-
 function randomToken(len = 24) {
   const a = new Uint8Array(len);
   crypto.getRandomValues(a);
@@ -25,6 +22,7 @@ export function createFirebaseBackend(config) {
   let familyId = null;
   let me = null;
   let famUnsub = null;
+  let authError = null;
 
   async function createOwnFamily(u) {
     const famRef = doc(collection(db, 'families'));
@@ -80,10 +78,15 @@ export function createFirebaseBackend(config) {
   return {
     mode: 'firebase',
     init(onState) {
-      getRedirectResult(auth).catch(() => {});
+      // Surface errors from a fallback redirect sign-in instead of silently returning to the login screen.
+      getRedirectResult(auth).catch((err) => {
+        authError = 'ההתחברות נכשלה: ' + (err.code || err.message);
+        if (!me) onState({ user: null, error: authError });
+      });
       onAuthStateChanged(auth, async (u) => {
         if (famUnsub) { famUnsub(); famUnsub = null; }
-        if (!u) { me = null; familyId = null; onState({ user: null }); return; }
+        if (!u) { me = null; familyId = null; onState({ user: null, error: authError }); return; }
+        authError = null;
         me = u;
         try {
           familyId = await ensureUser(u);
@@ -102,7 +105,9 @@ export function createFirebaseBackend(config) {
     },
     async signIn() {
       const provider = new GoogleAuthProvider();
-      if (isStandalone()) return signInWithRedirect(auth, provider);
+      provider.setCustomParameters({ prompt: 'select_account' });
+      // Popup everywhere — including the iPhone home-screen app, where a redirect loses its result
+      // (the home-screen app keeps storage separate from Safari). Redirect is only a fallback.
       try { await signInWithPopup(auth, provider); } catch (e) {
         if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
           return signInWithRedirect(auth, provider);
