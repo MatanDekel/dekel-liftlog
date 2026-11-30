@@ -42,10 +42,13 @@ const S = {
   progressEx: null, progressMetric: 'e1rm', exFilter: 'all', exSearch: '',
   error: null,
   profile: null, profileLoaded: false, ob: null,
+  notes: [], open: new Set(),
 };
 let backend;
 let unsubs = [];
 
+const exL = (x) => `${esc(x.name)}${x.en ? ` <span class="en">(${esc(x.en)})</span>` : ''}`; // HTML label
+const exT = (x) => `${x.name}${x.en ? ` (${x.en})` : ''}`; // plain-text label
 const allExercises = () => [...BUILTIN_EXERCISES, ...S.customEx];
 const exById = (id) => allExercises().find((x) => x.id === id) || { id, name: 'תרגיל שנמחק', muscle: 'core', equipment: 'bodyweight' };
 const myWorkouts = () => S.workouts.filter((w) => w.uid === S.user?.uid).sort((a, b) => b.startedAt - a.startedAt);
@@ -104,6 +107,25 @@ function cuesCard(exId) {
     ${sec('🧍', 'תנוחת מוצא', c[0], 'setup')}
     ${sec('💪', 'התנועה', c[1], 'move')}
     ${sec('⚠️', 'טעויות נפוצות', c[2], 'avoid')}
+  </div>`;
+}
+const noteFor = (exId) => (S.notes.find((n) => n.exId === exId)?.text || '').trim();
+function notesCard(exId) {
+  return `<div class="card notes"><h3>📝 ההערות שלי</h3>
+    <textarea class="note-input" data-f="note" data-id="${exId}" rows="3" placeholder="לדוגמה: גובה מושב 4, לשמור על מרפקים צמודים, להוסיף 2 ק״ג בפעם הבאה…">${esc(noteFor(exId))}</textarea>
+    <p class="muted small">נשמר אוטומטית ומופיע בכל מקום שבו התרגיל מופיע.</p></div>`;
+}
+/** Inline expandable panel: form cues + personal note (+ link to the exercise page). */
+function exPanel(exId, withLink) {
+  const c = CUES[exId];
+  const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join('');
+  return `<div class="ex-panel">
+    ${c ? `<div class="cue-sec setup"><h4>🧍 תנוחת מוצא</h4><ul>${li(c[0])}</ul></div>
+      <div class="cue-sec move"><h4>💪 התנועה</h4><ul>${li(c[1])}</ul></div>
+      <div class="cue-sec avoid"><h4>⚠️ טעויות נפוצות</h4><ul>${li(c[2])}</ul></div>` : '<p class="muted small">אין דגשים לתרגיל הזה — אפשר לכתוב הערות משלך.</p>'}
+    <label class="note-label">📝 ההערות שלי
+      <textarea class="note-input" data-f="note" data-id="${exId}" rows="2" placeholder="מלל חופשי — מה שחשוב לך לזכור בתרגיל הזה">${esc(noteFor(exId))}</textarea></label>
+    ${withLink ? `<button class="btn ghost small-btn" data-a="nav" data-h="#/ex/${exId}">לעמוד התרגיל — מפת שרירים והתקדמות ←</button>` : ''}
   </div>`;
 }
 const miniMap = (exId) => `<button class="mini-map" data-a="muscles" data-id="${exId}" aria-label="אילו שרירים עובדים">${bodyMap(targetsFor(exById(exId)), { size: 'sm' })}</button>`;
@@ -221,7 +243,7 @@ function viewRoutineEdit() {
     return `
     <div class="card ex-edit">
       <div class="ex-edit-top">
-        <div class="ex-title">${miniMap(x.exId)}<div><b>${esc(ex.name)}</b> ${chip(ex.muscle)}</div></div>
+        <div class="ex-title">${miniMap(x.exId)}<div><b>${exL(ex)}</b> ${chip(ex.muscle)}</div></div>
         <div class="row">
           <button class="icon-btn" data-a="edit-move" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="למעלה">${I.up}</button>
           <button class="icon-btn" data-a="edit-move" data-i="${i}" data-d="1" ${i === r.exercises.length - 1 ? 'disabled' : ''} aria-label="למטה">${I.down}</button>
@@ -269,13 +291,15 @@ function viewWorkout() {
     return `
     <div class="card wex">
       <div class="wex-top">
-        <div class="ex-title">${miniMap(ex.exId)}<div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${esc(info.name)}</b> ${chip(info.muscle)}${CUES[ex.exId] ? `<button class="tips-btn" data-a="muscles" data-id="${ex.exId}">💡 דגשים</button>` : ''}</div></div>
+        <div class="ex-title">${miniMap(ex.exId)}<div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${exL(info)}</b> ${chip(info.muscle)}
+          <button class="tips-btn" data-a="toggle-open" data-k="w-${ei}">💡 דגשים והערות ${S.open.has('w-' + ei) ? '▴' : '▾'}</button></div></div>
         <div class="row">
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="-1" ${ei === 0 ? 'disabled' : ''} aria-label="למעלה">${I.up}</button>
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="1" ${ei === a.exercises.length - 1 ? 'disabled' : ''} aria-label="למטה">${I.down}</button>
           <button class="icon-btn danger" data-a="w-remove-ex" data-i="${ei}" aria-label="הסרת תרגיל">${I.x}</button>
         </div>
       </div>
+      ${S.open.has('w-' + ei) ? exPanel(ex.exId) : (noteFor(ex.exId) ? `<p class="note-line">📝 ${esc(noteFor(ex.exId))}</p>` : '')}
       <div class="sets">
         <div class="set head"><span>סט</span><span>קודם</span><span>ק״ג</span><span>חזרות</span><span></span></div>
         ${ex.sets.map((s, si) => {
@@ -319,7 +343,7 @@ function viewHistory() {
       <ul class="hist-ex">${w.exercises.filter((x) => doneSets(x).length).map((x) => {
         const ds = doneSets(x);
         const best = ds.reduce((b, s) => (e1rm(num(s.w) || 0, num(s.r) || 0) > e1rm(num(b.w) || 0, num(b.r) || 0) ? s : b), ds[0]);
-        return `<li><span>${ds.length}× ${esc(exById(x.exId).name)}</span><span class="muted">${fmtNum(num(best.w))}×${fmtNum(num(best.r))}</span></li>`;
+        return `<li><span>${ds.length}× ${exL(exById(x.exId))}</span><span class="muted">${fmtNum(num(best.w))}×${fmtNum(num(best.r))}</span></li>`;
       }).join('')}</ul>
     </div>`;
   }).join('');
@@ -343,7 +367,7 @@ function viewWorkoutDetail(id) {
   ${w.exercises.filter((x) => doneSets(x).length).map((x) => {
     const info = exById(x.exId);
     return `<div class="card">
-      <div class="wex-top"><b class="link" data-a="nav" data-h="#/ex/${x.exId}">${esc(info.name)}</b> ${chip(info.muscle)}</div>
+      <div class="wex-top"><b class="link" data-a="nav" data-h="#/ex/${x.exId}">${exL(info)}</b> ${chip(info.muscle)}</div>
       <table class="set-table"><thead><tr><th>סט</th><th>ק״ג</th><th>חזרות</th><th>1RM משוער</th></tr></thead><tbody>
       ${doneSets(x).map((s, i) => `<tr><td>${i + 1}</td><td>${fmtNum(num(s.w))}</td><td>${fmtNum(num(s.r))}</td><td class="muted">${fmtNum(e1rm(num(s.w) || 0, num(s.r) || 0))}</td></tr>`).join('')}
       </tbody></table></div>`;
@@ -462,7 +486,7 @@ function viewProgress() {
   </div>
   <div class="section-head"><h2>התקדמות לפי תרגיל</h2></div>
   <select class="select" data-f="progress-ex">
-    ${usedEx.map((id) => exById(id)).sort((a, b) => a.name.localeCompare(b.name, 'he')).map((x) => `<option value="${x.id}" ${x.id === S.progressEx ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+    ${usedEx.map((id) => exById(id)).sort((a, b) => a.name.localeCompare(b.name, 'he')).map((x) => `<option value="${x.id}" ${x.id === S.progressEx ? 'selected' : ''}>${esc(exT(x))}</option>`).join('')}
   </select>
   ${exerciseProgress(S.progressEx)}`;
 }
@@ -471,7 +495,7 @@ function exListHtml(selectable) {
   const q = S.exSearch.trim();
   const list = allExercises()
     .filter((x) => S.exFilter === 'all' || x.muscle === S.exFilter)
-    .filter((x) => !q || x.name.includes(q))
+    .filter((x) => !q || x.name.includes(q) || (x.en || '').toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name, 'he'));
   const sel = S.modal?.selected || [];
   if (!list.length) return `<p class="muted center">לא נמצאו תרגילים. אפשר להוסיף תרגיל חדש.</p>`;
@@ -480,7 +504,7 @@ function exListHtml(selectable) {
   return list.map((x) => `
     <div class="ex-row ${sel.includes(x.id) ? 'selected' : ''}" data-a="${selectable ? 'pick-toggle' : 'nav'}" data-id="${x.id}" data-h="#/ex/${x.id}">
       <span class="row-map">${bodyMap(targetsFor(x), { size: 'sm' })}</span>
-      <div class="ex-row-main"><b>${esc(x.name)}</b><span class="muted small">${muscle(x.muscle).name} · ${EQUIPMENT[x.equipment] || ''}${sessionsCount[x.id] ? ` · ${sessionsCount[x.id]} אימונים` : ''}${x.builtin ? '' : ' · שלי'}</span></div>
+      <div class="ex-row-main"><b>${exL(x)}</b><span class="muted small">${muscle(x.muscle).name} · ${EQUIPMENT[x.equipment] || ''}${sessionsCount[x.id] ? ` · ${sessionsCount[x.id]} אימונים` : ''}${x.builtin ? '' : ' · שלי'}</span></div>
       ${selectable ? `<span class="tick">${sel.includes(x.id) ? sel.indexOf(x.id) + 1 : ''}</span>` : ''}
     </div>`).join('');
 }
@@ -502,11 +526,12 @@ function viewExerciseDetail(id) {
   return `
   <div class="page-head">
     <button class="icon-btn" data-a="back" aria-label="חזרה">${I.back}</button>
-    <h1>${esc(x.name)}</h1>
+    <h1>${esc(x.name)}${x.en ? `<div class="en-sub">${esc(x.en)}</div>` : ''}</h1>
   </div>
   <div class="chips">${chip(x.muscle)}${(x.secondary || []).map((s) => `<span class="mchip soft" style="--c:${muscle(s).color}">${muscle(s).name}</span>`).join('')}<span class="mchip plain">${EQUIPMENT[x.equipment] || ''}</span></div>
-  ${muscleCard(x)}
   ${cuesCard(x.id)}
+  ${notesCard(x.id)}
+  ${muscleCard(x)}
   <div class="section-head"><h2>ההתקדמות שלך</h2><button class="btn ghost" data-a="manual" data-id="${x.id}">+ רישום ידני</button></div>
   ${exerciseProgress(id)}
   ${x.builtin ? '' : `<button class="btn danger-soft" data-a="delete-ex" data-id="${x.id}">מחיקת התרגיל</button>`}
@@ -570,15 +595,17 @@ function viewRoutineDetail(id) {
       const prev = prevSetsFor(x.exId);
       const target = `${x.sets} × ${x.reps || '—'}${num(x.weight) ? ` · ${fmtNum(num(x.weight))} ק״ג` : ''}`;
       return `
-      <div class="ex-row plain" data-a="muscles" data-id="${x.exId}">
+      <div class="ex-row plain" data-a="toggle-open" data-k="r-${i}">
         <span class="ex-num">${i + 1}</span>
         <span class="row-map">${bodyMap(targetsFor(info), { size: 'sm' })}</span>
-        <div class="ex-row-main"><b>${esc(info.name)}</b>
+        <div class="ex-row-main"><b>${exL(info)}</b>
           <span class="muted small">${muscle(info.muscle).name}${prev.length ? ` · בפעם האחרונה: ${prev.map((s) => `${fmtNum(num(s.w))}×${fmtNum(num(s.r))}`).join(', ')}` : ''}</span></div>
         <b class="reps">${target}</b>
-      </div>`;
+        <span class="chev">${S.open.has('r-' + i) ? '▴' : '▾'}</span>
+      </div>
+      ${S.open.has('r-' + i) ? exPanel(x.exId, true) : (noteFor(x.exId) ? `<p class="note-line">📝 ${esc(noteFor(x.exId))}</p>` : '')}`;
     }).join('') || '<p class="muted">אין תרגילים בתבנית.</p>'}
-    <p class="muted small">לחיצה על תרגיל מציגה את השרירים ודגשים לביצוע נכון.</p>
+    <p class="muted small">לחיצה על תרגיל פותחת דגשים לביצוע נכון והערות.</p>
   </div>
   <div class="row gap wrap">
     <button class="btn" data-a="share" data-id="${r.id}">📤 שיתוף</button>
@@ -701,11 +728,13 @@ function viewProgramDetail(id) {
     <div class="card">
       <div class="wex-top"><h3>אימון ${esc(w.name)} — ${esc(w.title)}</h3></div>
       ${w.list.map((x) => `
-        <div class="ex-row plain" data-a="muscles" data-id="${x.exId}">
+        <div class="ex-row plain" data-a="toggle-open" data-k="p-${wi}-${x.exId}">
           <span class="row-map">${bodyMap(targetsFor(exById(x.exId)), { size: 'sm' })}</span>
-          <div class="ex-row-main"><b>${esc(exById(x.exId).name)}</b>${x.swappedFrom ? `<span class="muted small">במקום ${esc(exById(x.swappedFrom).name)} (אין מזרן)</span>` : `<span class="muted small">${muscle(exById(x.exId).muscle).name}</span>`}</div>
+          <div class="ex-row-main"><b>${exL(exById(x.exId))}</b>${x.swappedFrom ? `<span class="muted small">במקום ${esc(exById(x.swappedFrom).name)} (אין מזרן)</span>` : `<span class="muted small">${muscle(exById(x.exId).muscle).name}</span>`}</div>
           <b class="reps">${repsText(x.exId, x.sets, x.reps)}</b>
-        </div>`).join('')}
+          <span class="chev">${S.open.has(`p-${wi}-${x.exId}`) ? '▴' : '▾'}</span>
+        </div>
+        ${S.open.has(`p-${wi}-${x.exId}`) ? exPanel(x.exId, true) : ''}`).join('')}
       <button class="btn primary wide" data-a="prog-start" data-id="${pr.id}" data-w="${wi}">התחלת אימון ${esc(w.name)} עכשיו</button>
     </div>`).join('')}
   <button class="btn wide big" data-a="prog-add" data-id="${pr.id}" ${added ? 'disabled' : ''}>${added ? '✓ התוכנית כבר בתבניות שלך' : '+ הוספת התוכנית לתבניות שלי'}</button>`;
@@ -783,8 +812,8 @@ function modalHtml() {
           <h3>${esc(r.name)}</h3>
           <ul class="import-ex">${r.exercises.map((x) => {
             const c = data.custom.find((e) => e.id === x.exId);
-            const name = c ? c.name : exById(x.exId).name;
-            return `<li><span>${esc(name)}</span><b>${x.sets} × ${x.reps || '—'}${x.weight ? ` · ${fmtNum(x.weight)} ק״ג` : ''}</b></li>`;
+            const nt = data.notes.find((n) => n.exId === x.exId);
+            return `<li><span>${c ? esc(c.name) : exL(exById(x.exId))}${nt ? `<small class="imp-note">📝 ${esc(nt.text)}</small>` : ''}</span><b>${x.sets} × ${x.reps || '—'}${x.weight ? ` · ${fmtNum(x.weight)} ק״ג` : ''}</b></li>`;
           }).join('')}</ul>
         </div>`).join('')}
       <div class="modal-foot"><button class="btn" data-a="close-modal">לא עכשיו</button><button class="btn primary" data-a="import-yes">הוספה לתבניות שלי</button></div>`;
@@ -815,7 +844,7 @@ function modalHtml() {
       <label class="field"><span>תרגיל</span>
         <select class="select" data-f="man-ex">
           <option value="" ${m.exId ? '' : 'selected'} disabled>${m.muscle ? 'בחר/י תרגיל' : 'קודם בוחרים שריר'}</option>
-          ${list.map((x) => `<option value="${x.id}" ${x.id === m.exId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+          ${list.map((x) => `<option value="${x.id}" ${x.id === m.exId ? 'selected' : ''}>${esc(exT(x))}</option>`).join('')}
         </select></label>
       ${m.exId ? `
         ${prev.length ? `<p class="muted small">בפעם האחרונה: ${prev.map((s) => `${fmtNum(num(s.w))}×${fmtNum(num(s.r))}`).join(', ')}</p>` : ''}
@@ -833,9 +862,10 @@ function modalHtml() {
       <div class="modal-foot"><button class="btn" data-a="close-modal">ביטול</button><button class="btn primary" data-a="man-save" ${m.exId ? '' : 'disabled'}>שמירה</button></div>`;
   } else if (m.type === 'muscles') {
     const x = exById(m.id);
-    body = `<div class="modal-head"><h2>${esc(x.name)}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
-      ${muscleCard(x)}
+    body = `<div class="modal-head"><h2>${exL(x)}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
       ${cuesCard(x.id)}
+      ${notesCard(x.id)}
+      ${muscleCard(x)}
       <div class="modal-foot"><button class="btn" data-a="nav" data-h="#/ex/${x.id}">לעמוד התרגיל</button><button class="btn primary" data-a="close-modal">סגירה</button></div>`;
 
   }
@@ -900,7 +930,7 @@ function render() {
       </button>
     </header>
     <main class="page">${content}</main>
-    ${S.active && r.name !== 'workout' ? `<button class="active-pill" data-a="nav" data-h="#/workout">🏋️ ${esc(S.active.name)} · <span data-elapsed>${clock(Date.now() - S.active.startedAt)}</span></button>` : ''}
+    ${S.active && r.name !== 'workout' && r.name !== 'routine' ? `<button class="active-pill" data-a="nav" data-h="#/workout">🏋️ ${esc(S.active.name)} · <span data-elapsed>${clock(Date.now() - S.active.startedAt)}</span></button>` : ''}
     <div id="rest-bar"></div>
     <nav class="tabbar">${TABS.map((t) => `<button class="tab ${tabFor === t.id ? 'on' : ''}" data-a="nav" data-h="#/${t.id}">${t.icon}<span>${t.name}</span></button>`).join('')}</nav>
     ${modalHtml()}`;
@@ -953,6 +983,16 @@ function startWorkout({ name, routineId = null, exercises = [] }) {
   };
   if (S.active) confirmModal('יש כבר אימון פעיל. לבטל אותו ולהתחיל חדש?', begin, { yes: 'להתחיל חדש', danger: true });
   else begin();
+}
+async function saveNote(exId, text) {
+  const clean = text.trim().slice(0, 2000);
+  if (clean === noteFor(exId)) return;
+  const id = 'n-' + exId;
+  try {
+    if (clean) { const n = { id, exId, text: clean, updatedAt: Date.now() }; S.notes = [...S.notes.filter((x) => x.exId !== exId), n]; await backend.put('notes', n); }
+    else { S.notes = S.notes.filter((x) => x.exId !== exId); await backend.del('notes', id); }
+    toast('ההערה נשמרה ✓');
+  } catch (err) { toast('שגיאה בשמירת ההערה: ' + err.message); }
 }
 /** Personal records in `exercises` compared with this user's sessions before time `t`. */
 function computePRs(exercises, t, excludeId) {
@@ -1144,6 +1184,7 @@ document.addEventListener('click', async (e) => {
       } catch (err) { toast('שגיאה בייבוא: ' + err.message); }
       break;
     }
+    case 'toggle-open': if (S.open.has(d.k)) S.open.delete(d.k); else S.open.add(d.k); rerender(); break;
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
       const r = S.routines.find((x) => x.id === d.id);
@@ -1280,10 +1321,14 @@ document.addEventListener('input', (e) => {
   else if (f === 'ex-search') { S.exSearch = t.value; renderList(); }
   else if (f === 'man-set') S.modal.sets[+d.i][d.k] = t.value;
   else if (f === 'man-date') S.modal.date = t.value;
+  else if (f === 'note') {
+    document.querySelectorAll(`[data-f="note"][data-id="${d.id}"]`).forEach((el) => { if (el !== t) el.value = t.value; });
+  }
   else if (f === 'ob-age') { S.ob.age = t.value.replace(/\D/g, ''); const b = $('[data-a="ob-next"]'); if (b) b.disabled = !validAge(S.ob.age); }
 });
 document.addEventListener('change', (e) => {
   if (e.target.dataset?.f === 'progress-ex') { S.progressEx = e.target.value; rerender(); }
+  if (e.target.dataset?.f === 'note') saveNote(e.target.dataset.id, e.target.value);
   if (e.target.dataset?.f === 'man-ex') { S.modal.exId = e.target.value; S.modal.sets = [{ w: '', r: '' }]; rerender(); }
 });
 document.addEventListener('keydown', (e) => {
@@ -1295,7 +1340,7 @@ document.addEventListener('keydown', (e) => {
     else row.querySelector('.check').click();
   }
 });
-window.addEventListener('hashchange', () => { if (route().name !== 'routine') S.edit = null; window.scrollTo(0, 0); render(); });
+window.addEventListener('hashchange', () => { if (route().name !== 'routine') S.edit = null; if (route().name !== 'workout') S.open.clear(); window.scrollTo(0, 0); render(); });
 
 async function finishOnboarding() {
   const o = S.ob;
@@ -1324,6 +1369,7 @@ function shareLink(routineIds) {
     v: 1,
     r: rs.map((r) => [r.name, r.exercises.map((x) => [x.exId, x.sets, num(x.reps) ?? '', num(x.weight) ?? ''])]),
     x: [...customIds].map((id) => { const e = exById(id); return [e.id, e.name, e.muscle, e.equipment]; }),
+    n: [...new Set(rs.flatMap((r) => r.exercises.map((x) => x.exId)))].filter((id) => noteFor(id)).map((id) => [id, noteFor(id)]),
   };
   return `${location.origin}/import?d=${b64urlEncode(JSON.stringify(payload))}`;
 }
@@ -1336,6 +1382,7 @@ function parseShare(code) {
   return {
     routines: p.r.map(([name, ex]) => ({ name: String(name).slice(0, 80), exercises: ex.map(([exId, sets, reps, weight]) => ({ exId: String(exId), sets: Math.min(12, Math.max(1, +sets || 3)), reps: reps === '' ? '' : +reps, weight: weight === '' ? '' : +weight })) })),
     custom: (p.x || []).map(([id, name, muscle, equipment]) => ({ id: String(id), name: String(name).slice(0, 60), muscle: String(muscle), equipment: String(equipment), secondary: [] })),
+    notes: (p.n || []).map(([exId, text]) => ({ exId: String(exId), text: String(text).slice(0, 2000) })),
   };
 }
 function readPendingImport() {
@@ -1360,6 +1407,9 @@ async function doImport(data) {
   const have = new Set(allExercises().map((x) => x.id));
   const newEx = data.custom.filter((x) => !have.has(x.id)).map((x) => ({ ...x, createdBy: S.user.uid }));
   if (newEx.length) { await backend.putMany('exercises', newEx); S.customEx = [...S.customEx, ...newEx]; }
+  // notes from the sender: add only where the recipient has no note of their own
+  const newNotes = data.notes.filter((n) => n.text && !noteFor(n.exId)).map((n) => ({ id: 'n-' + n.exId, exId: n.exId, text: n.text, updatedAt: now }));
+  if (newNotes.length) { await backend.putMany('notes', newNotes); S.notes = [...S.notes, ...newNotes]; }
   const rs = data.routines.map((r, i) => ({ id: newId() + i, name: r.name, createdAt: now + i, createdBy: S.user.uid, imported: true, exercises: r.exercises }));
   await backend.putMany('routines', rs);
   return rs;
@@ -1403,11 +1453,11 @@ async function boot() {
     if (prevUid !== S.user.uid || !unsubs.length) {
       unsubs.forEach((u) => u());
       S.active = ls.get(activeKey(), null);
-      let pending = 4;
+      let pending = 5;
       S.profileLoaded = false;
       const done = () => { if (--pending === 0) { S.dataReady = true; hideLoader(); afterData(); } };
       const sub = (coll, key) => { let first = true; return backend.subscribe(coll, (arr) => { S[key] = arr; if (first) { first = false; done(); } rerender(); }); };
-      unsubs = [sub('routines', 'routines'), sub('workouts', 'workouts'), sub('exercises', 'customEx')];
+      unsubs = [sub('routines', 'routines'), sub('workouts', 'workouts'), sub('exercises', 'customEx'), sub('notes', 'notes')];
       backend.getProfile().catch(() => null).then((pr) => { S.profile = pr; S.profileLoaded = true; done(); rerender(); });
     } else rerender();
   });

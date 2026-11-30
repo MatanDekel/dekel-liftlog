@@ -327,3 +327,19 @@ input:focus, .select:focus { border-color: var(--primary-dark); }
 .import-ex li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: 15px; }
 .import-ex b { white-space: nowrap; }
 .import-code { font-family: inherit; resize: vertical; font-size: 14px; }
+
+/* english names, notes, expandable panels */
+.en { display: inline-block; font-weight: 400; color: var(--text-muted); font-size: .88em; direction: ltr; unicode-bidi: isolate; }
+.en-sub { font-size: 16px; font-weight: 400; color: var(--text-muted); direction: ltr; text-align: right; margin-top: 2px; }
+.notes h3 { margin-bottom: 8px; }
+.note-input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #FFFDF8; font: inherit; font-size: 16px; color: var(--text); resize: vertical; line-height: 1.45; }
+.note-input:focus { outline: none; border-color: var(--primary-dark); }
+.note-label { display: block; margin-top: 10px; font-weight: 700; font-size: 15px; }
+.note-label .note-input { margin-top: 4px; font-weight: 400; }
+.note-line { margin: 4px 0 8px; padding: 6px 10px; background: #FFF8E6; border-radius: 10px; font-size: 14px; white-space: pre-wrap; }
+.ex-panel { margin: 4px 0 10px; padding: 4px 0 6px; }
+.ex-panel .cue-sec { margin-top: 6px; }
+.ex-panel .btn { margin-top: 8px; }
+.chev { flex: none; color: var(--text-muted); font-size: 14px; }
+.tips-btn { font-size: 15px; padding: 4px 0; }
+.imp-note { display: block; color: var(--text-muted); font-size: 13px; margin-top: 2px; white-space: pre-wrap; }

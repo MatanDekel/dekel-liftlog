@@ -140,3 +140,36 @@ export const BUILTIN_EXERCISES = [
   e('band-curl', 'כפיפת מרפקים בגומייה', 'biceps', 'band'),
   e('band-pushdown', 'פשיטת מרפקים בגומייה', 'triceps', 'band'),
 ];
+
+// English names, shown in parentheses next to the Hebrew name.
+const EN = {
+  bench: 'Barbell Bench Press', 'incline-bench': 'Incline Barbell Bench Press', 'db-bench': 'Dumbbell Bench Press',
+  'incline-db': 'Incline Dumbbell Press', 'db-fly': 'Dumbbell Fly', 'cable-fly': 'Cable Crossover', 'pec-deck': 'Pec Deck',
+  'chest-press': 'Machine Chest Press', pushup: 'Push-up', dips: 'Dips',
+  deadlift: 'Deadlift', pullup: 'Pull-up', 'lat-pulldown': 'Lat Pulldown', 'bb-row': 'Barbell Row', 'db-row': 'One-Arm Dumbbell Row',
+  'cable-row': 'Seated Cable Row', 'machine-row': 'Machine Row', 't-bar': 'T-Bar Row', 'back-ext': 'Back Extension',
+  ohp: 'Overhead Press', 'db-shoulder': 'Dumbbell Shoulder Press', lateral: 'Lateral Raise', 'cable-lateral': 'Cable Lateral Raise',
+  'rear-delt': 'Reverse Fly', 'face-pull': 'Face Pull', 'front-raise': 'Front Raise',
+  'bb-curl': 'Barbell Curl', 'db-curl': 'Dumbbell Curl', hammer: 'Hammer Curl', preacher: 'Preacher Curl', 'cable-curl': 'Cable Curl',
+  pushdown: 'Triceps Pushdown', 'oh-ext': 'Overhead Triceps Extension', skull: 'Skull Crusher', cgbp: 'Close-Grip Bench Press', kickback: 'Triceps Kickback',
+  squat: 'Back Squat', 'front-squat': 'Front Squat', 'leg-press': 'Leg Press', 'leg-ext': 'Leg Extension', lunge: 'Dumbbell Lunge',
+  bulgarian: 'Bulgarian Split Squat', hack: 'Hack Squat', goblet: 'Kettlebell Goblet Squat',
+  rdl: 'Romanian Deadlift', 'leg-curl': 'Lying Leg Curl', 'seated-curl': 'Seated Leg Curl',
+  'hip-thrust': 'Hip Thrust', 'glute-bridge': 'Glute Bridge', abductor: 'Hip Abduction Machine', 'kb-swing': 'Kettlebell Swing',
+  'calf-raise': 'Standing Calf Raise', 'seated-calf': 'Seated Calf Raise',
+  plank: 'Plank', crunch: 'Crunch', 'hanging-leg': 'Hanging Leg Raise', 'cable-crunch': 'Cable Crunch', russian: 'Russian Twist', 'ab-wheel': 'Ab Wheel Rollout',
+  'wrist-curl': 'Wrist Curl', farmer: "Farmer's Walk",
+  treadmill: 'Treadmill', bike: 'Stationary Bike', rower: 'Rowing Machine',
+  'chair-squat': 'Sit-to-Stand (Chair Squat)', 'bw-squat': 'Bodyweight Squat', 'db-goblet': 'Dumbbell Goblet Squat',
+  'support-lunge': 'Supported Reverse Lunge', 'reverse-lunge': 'Reverse Lunge', 'step-up': 'Step-up', 'wall-sit': 'Wall Sit',
+  'wall-pushup': 'Wall Push-up', 'knee-pushup': 'Knee Push-up', 'floor-press': 'Dumbbell Floor Press', 'pike-pushup': 'Pike Push-up',
+  'db-row-2': 'Bent-Over Dumbbell Row', 'db-rdl': 'Dumbbell Romanian Deadlift', superman: 'Superman', 'bird-dog': 'Bird Dog',
+  'dead-bug': 'Dead Bug', 'knee-plank': 'Kneeling Plank', 'wall-plank': 'Wall Plank', 'side-plank': 'Side Plank',
+  'seated-knee-lift': 'Seated Knee Raise', 'standing-abduction': 'Standing Hip Abduction', 'standing-hip-ext': 'Standing Hip Extension',
+  'side-leg-raise': 'Side-Lying Leg Raise', 'single-leg-bridge': 'Single-Leg Glute Bridge', 'db-bridge': 'Weighted Glute Bridge',
+  'calf-raise-bw': 'Bodyweight Calf Raise', balance: 'Single-Leg Balance', march: 'Marching in Place', mountain: 'Mountain Climbers',
+  'jumping-jacks': 'Jumping Jacks', burpee: 'Burpee',
+  'band-row': 'Band Row', 'band-pull-apart': 'Band Pull-Apart', 'band-press': 'Band Chest Press', 'band-squat': 'Band Squat',
+  'band-abduction': 'Banded Knee Abduction', 'band-curl': 'Band Curl', 'band-pushdown': 'Band Triceps Pushdown',
+};
+BUILTIN_EXERCISES.forEach((x) => { x.en = EN[x.id]; });
