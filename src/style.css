@@ -343,3 +343,12 @@ input:focus, .select:focus { border-color: var(--primary-dark); }
 .chev { flex: none; color: var(--text-muted); font-size: 14px; }
 .tips-btn { font-size: 15px; padding: 4px 0; }
 .imp-note { display: block; color: var(--text-muted); font-size: 13px; margin-top: 2px; white-space: pre-wrap; }
+
+/* progress records */
+.chart .dot.rec { fill: var(--accent); stroke: #8C7FE0; stroke-width: 1.5; }
+.chart-legend { display: flex; gap: 14px; justify-content: center; font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+.lg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--primary-dark); background: white; margin-inline-end: 5px; vertical-align: -1px; }
+.lg-dot.rec { border-radius: 2px; transform: rotate(45deg); background: var(--accent); border-color: #8C7FE0; }
+.rec-badge { font-size: 12px; font-weight: 700; background: #F1EEFF; color: #6A5ACD; padding: 1px 8px; border-radius: 99px; vertical-align: 1px; }
+.small-hist.rec { cursor: default; border-inline-start: 4px solid var(--accent); }
+.rec-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 8px; border-inline-start: 4px solid var(--accent); }

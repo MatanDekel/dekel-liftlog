@@ -31,7 +31,9 @@ export function lineChart(points, { unit = '' } = {}) {
     ${ticks.map((t) => `<line x1="${PL}" x2="${W - PR}" y1="${sy(t)}" y2="${sy(t)}" class="grid"/><text x="${PL - 6}" y="${sy(t) + 4}" class="ax" text-anchor="end">${fmt(t)}</text>`).join('')}
     <path d="${area}" fill="url(#lg)"/>
     <path d="${line}" fill="none" stroke="var(--primary-dark)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${points.map((p) => `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${p.y === best ? 5 : 3.5}" class="${p.y === best ? 'dot best' : 'dot'}"><title>${dShort(p.x)}: ${fmt(p.y)} ${unit}</title></circle>`).join('')}
+    ${points.map((p) => p.manual
+      ? `<rect x="${sx(p.x) - 4.5}" y="${sy(p.y) - 4.5}" width="9" height="9" rx="1.5" transform="rotate(45 ${sx(p.x)} ${sy(p.y)})" class="dot rec ${p.y === best ? 'best' : ''}"><title>תיעוד ${dShort(p.x)}: ${fmt(p.y)} ${unit}</title></rect>`
+      : `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${p.y === best ? 5 : 3.5}" class="${p.y === best ? 'dot best' : 'dot'}"><title>${dShort(p.x)}: ${fmt(p.y)} ${unit}</title></circle>`).join('')}
     ${labelIdx.map((i) => `<text x="${sx(points[i].x)}" y="${H - 8}" class="ax" text-anchor="middle">${dShort(points[i].x)}</text>`).join('')}
   </svg>`;
 }

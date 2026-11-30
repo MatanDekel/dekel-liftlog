@@ -51,7 +51,11 @@ const exL = (x) => `${esc(x.name)}${x.en ? ` <span class="en">(${esc(x.en)})</sp
 const exT = (x) => `${x.name}${x.en ? ` (${x.en})` : ''}`; // plain-text label
 const allExercises = () => [...BUILTIN_EXERCISES, ...S.customEx];
 const exById = (id) => allExercises().find((x) => x.id === id) || { id, name: 'תרגיל שנמחק', muscle: 'core', equipment: 'bodyweight' };
-const myWorkouts = () => S.workouts.filter((w) => w.uid === S.user?.uid).sort((a, b) => b.startedAt - a.startedAt);
+// Workouts actually done (history, counts, volume, streak). Progress records ("manual") are kept apart:
+// they document ability and only feed the per-exercise progress charts and records.
+const myAll = () => S.workouts.filter((w) => w.uid === S.user?.uid).sort((a, b) => b.startedAt - a.startedAt);
+const myWorkouts = () => myAll().filter((w) => !w.manual);
+const myRecords = () => myAll().filter((w) => w.manual);
 const doneSets = (ex) => (ex.sets || []).filter((s) => s.done);
 const workoutVolume = (w) => w.exercises.reduce((t, ex) => t + doneSets(ex).reduce((a, s) => a + (num(s.w) || 0) * (num(s.r) || 0), 0), 0);
 const workoutSetCount = (w) => w.exercises.reduce((t, ex) => t + doneSets(ex).length, 0);
@@ -60,7 +64,7 @@ const saveActive = () => (S.active ? ls.set(activeKey(), S.active) : ls.del(acti
 const restDefault = () => ls.get('liftlog-rest', 90);
 
 /** Per-exercise session history for the current user, oldest first. */
-function exSessions(exId, workouts = myWorkouts()) {
+function exSessions(exId, workouts = myAll()) {
   const out = [];
   for (const w of workouts) {
     for (const ex of w.exercises) {
@@ -68,7 +72,7 @@ function exSessions(exId, workouts = myWorkouts()) {
       const sets = doneSets(ex).map((s) => ({ w: num(s.w) || 0, r: num(s.r) || 0 }));
       if (!sets.length) continue;
       out.push({
-        t: w.startedAt, wid: w.id, sets,
+        t: w.startedAt, wid: w.id, sets, manual: !!w.manual,
         bestW: Math.max(...sets.map((s) => s.w)),
         bestE1rm: Math.max(...sets.map((s) => e1rm(s.w, s.r))),
         volume: sets.reduce((a, s) => a + s.w * s.r, 0),
@@ -388,9 +392,10 @@ const METRICS = {
 
 function exerciseProgress(exId) {
   const sess = exSessions(exId);
-  if (!sess.length) return `<div class="card empty"><p>עוד אין נתונים לתרגיל הזה. אחרי שתבצע/י אותו באימון, ההתקדמות תופיע כאן.</p></div>`;
+  if (!sess.length) return `<div class="card empty"><p>עוד אין נתונים לתרגיל הזה. אחרי שתבצע/י אותו באימון או תתעד/י התקדמות, היא תופיע כאן.</p></div>`;
   const m = METRICS[S.progressMetric];
-  const pts = sess.map((s) => ({ x: s.t, y: Math.round(s[m.key] * 10) / 10 }));
+  const pts = sess.map((s) => ({ x: s.t, y: Math.round(s[m.key] * 10) / 10, manual: s.manual }));
+  const hasRec = sess.some((s) => s.manual), hasW = sess.some((s) => !s.manual);
   const first = pts[0].y, last = pts[pts.length - 1].y;
   const diff = last - first;
   const bestW = Math.max(...sess.map((s) => s.bestW));
@@ -403,6 +408,7 @@ function exerciseProgress(exId) {
     <div class="chart-title"><b>${m.name}</b>
       ${pts.length > 1 ? `<span class="trend ${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '▲' : '▼'} ${fmtNum(Math.abs(diff))} ${m.unit}${first ? ` (${diff >= 0 ? '+' : '−'}${Math.round(Math.abs(diff) / first * 100)}%)` : ''}</span>` : ''}</div>
     ${lineChart(pts, { unit: m.unit })}
+    ${hasRec ? `<div class="chart-legend">${hasW ? '<span><i class="lg-dot"></i>אימון</span>' : ''}<span><i class="lg-dot rec"></i>תיעוד התקדמות</span></div>` : ''}
   </div>
   <div class="stat-grid">
     <div class="stat"><span>שיא משקל</span><b>${fmtNum(bestW)}</b><small>ק״ג</small></div>
@@ -410,19 +416,33 @@ function exerciseProgress(exId) {
     <div class="stat"><span>סט הכי כבד</span><b>${fmtNum(bestSet.w)}×${fmtNum(bestSet.r)}</b><small>ק״ג × חזרות</small></div>
     <div class="stat"><span>שיא נפח באימון</span><b>${fmtNum(bestV)}</b><small>ק״ג</small></div>
   </div>
-  <h3>אימונים אחרונים</h3>
+  <h3>רישומים אחרונים</h3>
   ${[...sess].reverse().slice(0, 8).map((s) => `
-    <div class="card hist small-hist" data-a="nav" data-h="#/w/${s.wid}">
-      <div class="hist-top"><b>${fmtDate(s.t)}</b><span class="muted small">1RM ${fmtNum(s.bestE1rm)}</span></div>
+    <div class="card hist small-hist ${s.manual ? 'rec' : ''}" ${s.manual ? '' : `data-a="nav" data-h="#/w/${s.wid}"`}>
+      <div class="hist-top"><b>${fmtDate(s.t)}${s.manual ? ' <span class="rec-badge">📏 תיעוד</span>' : ''}</b><span class="muted small">1RM ${fmtNum(s.bestE1rm)}</span></div>
       <div class="muted small">${s.sets.map((x) => `${fmtNum(x.w)}×${fmtNum(x.r)}`).join(' · ')}</div>
     </div>`).join('')}`;
 }
 
+function recordsSection() {
+  const recs = myRecords();
+  if (!recs.length) return '';
+  return `<div class="section-head"><h2>📏 התיעודים שלי</h2></div>
+    <p class="muted small">תיעודי יכולת לא נספרים כאימונים — הם מופיעים רק בגרף של כל תרגיל.</p>
+    ${recs.slice(0, 15).map((w) => `
+      <div class="card rec-row">
+        <div><b>${w.exercises.map((x) => exL(exById(x.exId))).join(', ')}</b>
+          <div class="muted small">${fmtDate(w.startedAt)} · ${w.exercises.map((x) => doneSets(x).map((st) => `${fmtNum(num(st.w))}×${fmtNum(num(st.r))}`).join(', ')).join(' · ')}${w.prs?.length ? ` · ${I.trophy}` : ''}</div></div>
+        <button class="icon-btn danger" data-a="del-record" data-id="${w.id}" aria-label="מחיקה">${I.x}</button>
+      </div>`).join('')}`;
+}
+
 function viewProgress() {
   const mine = myWorkouts();
-  if (!mine.length) {
-    return `<h1>התקדמות</h1><div class="card empty"><p>כאן יופיעו גרפים של ההתקדמות שלך — משקלים, נפח ועבודה לפי שריר. התחל/י לרשום אימונים, או הוסף/י התקדמות ידנית.</p>
-    <div class="row gap wrap"><button class="btn primary" data-a="manual">+ הוספת התקדמות ידנית</button>
+  const recs = myRecords();
+  if (!mine.length && !recs.length) {
+    return `<h1>התקדמות</h1><div class="card empty"><p>כאן יופיעו גרפים של ההתקדמות שלך — משקלים, נפח ועבודה לפי שריר. התחל/י לרשום אימונים, או תעד/י מה את/ה מסוגל/ת לעשות היום.</p>
+    <div class="row gap wrap"><button class="btn primary" data-a="manual">+ תיעוד התקדמות</button>
     ${backend.mode === 'demo' ? '<button class="btn" data-a="seed">טעינת נתוני דוגמה (6 שבועות)</button>' : ''}</div></div>`;
   }
   const now = Date.now();
@@ -457,15 +477,16 @@ function viewProgress() {
     t.p.forEach((r) => { heat[r] = (heat[r] || 0) + n; });
     t.s.forEach((r) => { heat[r] = (heat[r] || 0) + n * 0.5; });
   }));
-  const usedEx = [...new Set(mine.flatMap((w) => w.exercises.filter((x) => doneSets(x).length).map((x) => x.exId)))];
+  const all = myAll();
+  const usedEx = [...new Set(all.flatMap((w) => w.exercises.filter((x) => doneSets(x).length).map((x) => x.exId)))];
   if (!S.progressEx || !usedEx.includes(S.progressEx)) {
     const counts = {};
-    mine.forEach((w) => w.exercises.forEach((x) => { if (doneSets(x).length) counts[x.exId] = (counts[x.exId] || 0) + 1; }));
+    all.forEach((w) => w.exercises.forEach((x) => { if (doneSets(x).length) counts[x.exId] = (counts[x.exId] || 0) + 1; }));
     S.progressEx = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
   }
   return `
-  <div class="section-head top"><h1>התקדמות</h1><button class="btn primary" data-a="manual">+ התקדמות ידנית</button></div>
-  <div class="stat-grid">
+  <div class="section-head top"><h1>התקדמות</h1><button class="btn primary" data-a="manual">+ תיעוד התקדמות</button></div>
+  ${mine.length ? `<div class="stat-grid">
     <div class="stat"><span>השבוע</span><b>${weeks[weeks.length - 1].count}</b><small>אימונים</small></div>
     <div class="stat"><span>30 יום</span><b>${month}</b><small>אימונים</small></div>
     <div class="stat"><span>נפח השבוע</span><b>${fmtNum(Math.round(weeks[weeks.length - 1].vol))}</b><small>ק״ג</small></div>
@@ -483,12 +504,13 @@ function viewProgress() {
         <div class="hbar-track"><div class="hbar-fill" style="width:${(per[m.id] / maxPer) * 100}%;background:${m.color}"></div></div>
         <b class="hbar-val">${fmtNum(per[m.id])}</b></div>`).join('') : '<p class="muted small">לא היו אימונים בשבוע האחרון.</p>'}
     <p class="muted small">תרגיל שעובד גם על שריר משני נספר כחצי סט לשריר הזה.</p>
-  </div>
+  </div>` : '<div class="card"><p class="muted small">סטטיסטיקות האימונים (כמה התאמנת, נפח שבועי, סטים לפי שריר) יופיעו אחרי האימון הראשון. תיעודי ההתקדמות מופיעים בגרף של כל תרגיל.</p></div>'}
   <div class="section-head"><h2>התקדמות לפי תרגיל</h2></div>
   <select class="select" data-f="progress-ex">
     ${usedEx.map((id) => exById(id)).sort((a, b) => a.name.localeCompare(b.name, 'he')).map((x) => `<option value="${x.id}" ${x.id === S.progressEx ? 'selected' : ''}>${esc(exT(x))}</option>`).join('')}
   </select>
-  ${exerciseProgress(S.progressEx)}`;
+  ${exerciseProgress(S.progressEx)}
+  ${recordsSection()}`;
 }
 
 function exListHtml(selectable) {
@@ -532,7 +554,7 @@ function viewExerciseDetail(id) {
   ${cuesCard(x.id)}
   ${notesCard(x.id)}
   ${muscleCard(x)}
-  <div class="section-head"><h2>ההתקדמות שלך</h2><button class="btn ghost" data-a="manual" data-id="${x.id}">+ רישום ידני</button></div>
+  <div class="section-head"><h2>ההתקדמות שלך</h2><button class="btn ghost" data-a="manual" data-id="${x.id}">+ תיעוד התקדמות</button></div>
   ${exerciseProgress(id)}
   ${x.builtin ? '' : `<button class="btn danger-soft" data-a="delete-ex" data-id="${x.id}">מחיקת התרגיל</button>`}
 `;
@@ -834,10 +856,12 @@ function modalHtml() {
       </div>`;
   } else if (m.type === 'manual') {
     const list = allExercises().filter((x) => !m.muscle || x.muscle === m.muscle).sort((a, b) => a.name.localeCompare(b.name, 'he'));
-    const prev = m.exId ? prevSetsFor(m.exId) : [];
+    const lastSess = m.exId ? exSessions(m.exId).slice(-1)[0] : null;
+    const prev = lastSess ? lastSess.sets : [];
     const today = new Date(); const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     body = `
-      <div class="modal-head"><h2>הוספת התקדמות</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      <div class="modal-head"><h2>📏 תיעוד התקדמות</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      <p class="muted small">מתעדים מה את/ה מסוגל/ת לעשות עכשיו — זה לא נספר כאימון, ומופיע בגרף ההתקדמות של התרגיל.</p>
       <label class="field"><span>תאריך</span><input type="date" class="date-input" data-f="man-date" value="${esc(m.date)}" max="${todayStr}"></label>
       <div class="field"><span>שריר</span>
         <div class="chips filter">${MUSCLES.map((x) => `<button class="fchip ${m.muscle === x.id ? 'on' : ''}" data-a="man-muscle" data-m="${x.id}" style="--c:${x.color}">${x.name}</button>`).join('')}</div></div>
@@ -847,7 +871,7 @@ function modalHtml() {
           ${list.map((x) => `<option value="${x.id}" ${x.id === m.exId ? 'selected' : ''}>${esc(exT(x))}</option>`).join('')}
         </select></label>
       ${m.exId ? `
-        ${prev.length ? `<p class="muted small">בפעם האחרונה: ${prev.map((s) => `${fmtNum(num(s.w))}×${fmtNum(num(s.r))}`).join(', ')}</p>` : ''}
+        ${prev.length ? `<p class="muted small">בפעם האחרונה (${fmtDateShort(lastSess.t)}): ${prev.map((st) => `${fmtNum(st.w)}×${fmtNum(st.r)}`).join(', ')}</p>` : ''}
         <div class="sets man-sets">
           <div class="set head man"><span>סט</span><span>ק״ג</span><span>חזרות</span><span></span></div>
           ${m.sets.map((st, i) => `
@@ -997,7 +1021,7 @@ async function saveNote(exId, text) {
 /** Personal records in `exercises` compared with this user's sessions before time `t`. */
 function computePRs(exercises, t, excludeId) {
   const prs = [];
-  const earlier = myWorkouts().filter((w) => w.startedAt < t && w.id !== excludeId);
+  const earlier = myAll().filter((w) => w.startedAt < t && w.id !== excludeId);
   exercises.forEach((ex) => {
     const hist = exSessions(ex.exId, earlier);
     if (!hist.length) return;
@@ -1144,7 +1168,7 @@ document.addEventListener('click', async (e) => {
     case 'man-del-set': S.modal.sets.splice(+d.i, 1); rerender(); break;
     case 'man-save': {
       const m = S.modal;
-      const prev = prevSetsFor(m.exId);
+      const prev = exSessions(m.exId).slice(-1)[0]?.sets || [];
       const sets = m.sets.map((st, i) => {
         const w = num(st.w) ?? (st.w === '' && prev[i] ? num(prev[i].w) : null) ?? 0;
         const r = num(st.r) ?? (st.r === '' && prev[i] ? num(prev[i].r) : null);
@@ -1158,13 +1182,13 @@ document.addEventListener('click', async (e) => {
       const t = isToday ? now.getTime() : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).getTime();
       if (t > Date.now() + 60000) { toast('אי אפשר לרשום תאריך עתידי'); return; }
       const exercises = [{ exId: m.exId, sets }];
-      const w = { id: newId(), uid: S.user.uid, userName: S.user.displayName || '', name: 'רישום ידני', manual: true, routineId: null, startedAt: t, endedAt: t, exercises };
+      const w = { id: newId(), uid: S.user.uid, userName: S.user.displayName || '', name: 'תיעוד התקדמות', manual: true, routineId: null, startedAt: t, endedAt: t, exercises };
       w.prs = computePRs(exercises, t, w.id);
       try { await backend.put('workouts', w); } catch (err) { toast('שגיאה בשמירה: ' + err.message); return; }
       S.workouts = [...S.workouts.filter((x) => x.id !== w.id), w];
       S.progressEx = m.exId;
       S.modal = null;
-      toast(w.prs.length ? `${I.trophy} ${w.prs[0]}` : 'נשמר! ההתקדמות עודכנה');
+      toast(w.prs.length ? `${I.trophy} ${w.prs[0]}` : 'התיעוד נשמר 📏');
       rerender(); break;
     }
     case 'share': S.modal = { type: 'share', selected: d.id ? [d.id] : S.routines.map((r) => r.id) }; rerender(); break;
@@ -1184,6 +1208,7 @@ document.addEventListener('click', async (e) => {
       } catch (err) { toast('שגיאה בייבוא: ' + err.message); }
       break;
     }
+    case 'del-record': confirmModal('למחוק את התיעוד?', () => backend.del('workouts', d.id), { yes: 'מחיקה', danger: true }); break;
     case 'toggle-open': if (S.open.has(d.k)) S.open.delete(d.k); else S.open.add(d.k); rerender(); break;
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
