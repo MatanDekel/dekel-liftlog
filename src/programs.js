@@ -23,7 +23,7 @@ export const PROGRAMS = [
     days: 3, minutes: 20,
     desc: 'כוח בסיסי, יציבות ושיווי משקל בלי שום ציוד — רק כיסא יציב וקיר. מתאים גם למי שלא התאמן/ה שנים.',
     workouts: [
-      { name: 'A', title: 'כוח ויציבות', ex: [['chair-squat', 2, 8], ['wall-pushup', 2, 8], ['standing-abduction', 2, 10], ['calf-raise-bw', 2, 12], ['balance', 3, 20], ['march', 2, 60]] },
+      { name: 'A', title: 'כוח ויציבות', ex: [['chair-squat', 2, 8], ['wall-pushup', 2, 8], ['standing-abduction', 2, 10], ['ball-squeeze', 2, 10], ['calf-raise-bw', 2, 12], ['balance', 3, 20], ['march', 2, 60]] },
       { name: 'B', title: 'רגליים וגב', ex: [['chair-squat', 2, 10], ['support-lunge', 2, 6], ['standing-hip-ext', 2, 10], ['wall-pushup', 2, 10], ['wall-plank', 2, 20], ['march', 2, 60]] },
     ],
   },
@@ -33,7 +33,7 @@ export const PROGRAMS = [
     desc: 'שלושה אימונים קצרים עם משקולות של 1–3 ק״ג: גוף עליון, רגליים ושיווי משקל, וכל הגוף. מחזקים שרירים ועצמות בלי עומס על המפרקים.',
     workouts: [
       { name: 'A', title: 'גוף עליון', ex: [['db-shoulder', 2, 10], ['db-curl', 2, 12], ['db-row', 2, 10], ['wall-pushup', 2, 8], ['lateral', 2, 10], ['oh-ext', 2, 10]] },
-      { name: 'B', title: 'רגליים ושיווי משקל', ex: [['chair-squat', 2, 10], ['calf-raise-bw', 2, 15], ['standing-abduction', 2, 10], ['glute-bridge', 2, 12], ['support-lunge', 2, 8], ['balance', 3, 20]] },
+      { name: 'B', title: 'רגליים ושיווי משקל', ex: [['chair-squat', 2, 10], ['calf-raise-bw', 2, 15], ['standing-abduction', 2, 10], ['ball-squeeze', 2, 10], ['glute-bridge', 2, 12], ['support-lunge', 2, 8], ['balance', 3, 20]] },
       { name: 'C', title: 'כל הגוף ויציבות', ex: [['chair-squat', 2, 10], ['db-shoulder', 2, 10], ['db-row-2', 2, 10], ['dead-bug', 2, 8], ['bird-dog', 2, 8], ['march', 2, 120]] },
     ],
   },
@@ -87,7 +87,7 @@ export const PROGRAMS = [
     desc: 'מכונות בטוחות ונוחות, עם חימום על אופניים או הליכון ותרגילי שיווי משקל. 2–3 פעמים בשבוע.',
     workouts: [
       { name: 'A', title: 'כל הגוף', ex: [['bike', 1, 10], ['leg-press', 2, 12], ['chest-press', 2, 12], ['machine-row', 2, 12], ['abductor', 2, 12], ['seated-calf', 2, 15], ['balance', 3, 20]] },
-      { name: 'B', title: 'כל הגוף וגב', ex: [['treadmill', 1, 10], ['leg-press', 2, 12], ['lat-pulldown', 2, 12], ['leg-curl', 2, 12], ['db-shoulder', 2, 10], ['cable-row', 2, 12], ['wall-plank', 2, 20]] },
+      { name: 'B', title: 'כל הגוף וגב', ex: [['treadmill', 1, 10], ['leg-press', 2, 12], ['lat-pulldown', 2, 12], ['leg-curl', 2, 12], ['adductor', 2, 12], ['db-shoulder', 2, 10], ['cable-row', 2, 12], ['wall-plank', 2, 20]] },
     ],
   },
   {
@@ -96,7 +96,7 @@ export const PROGRAMS = [
     desc: 'היכרות עם המכון בעזרת מכונות — קל ללמוד, בטוח, ועובד על כל הגוף.',
     workouts: [
       { name: 'A', title: 'כל הגוף 1', ex: [['treadmill', 1, 5], ['leg-press', 3, 12], ['chest-press', 3, 12], ['lat-pulldown', 3, 12], ['leg-curl', 3, 12], ['db-shoulder', 2, 12], ['plank', 3, 20]] },
-      { name: 'B', title: 'כל הגוף 2', ex: [['bike', 1, 5], ['leg-ext', 3, 12], ['machine-row', 3, 12], ['pec-deck', 2, 12], ['seated-curl', 3, 12], ['pushdown', 2, 12], ['cable-crunch', 2, 15]] },
+      { name: 'B', title: 'כל הגוף 2', ex: [['bike', 1, 5], ['leg-ext', 3, 12], ['machine-row', 3, 12], ['pec-deck', 2, 12], ['seated-curl', 3, 12], ['adductor', 2, 12], ['abductor', 2, 12], ['pushdown', 2, 12], ['cable-crunch', 2, 15]] },
     ],
   },
   {
@@ -135,6 +135,7 @@ const FLOOR_SUBS = {
   'bird-dog': 'balance', 'dead-bug': 'seated-knee-lift', 'knee-plank': 'wall-plank', plank: 'wall-plank',
   'side-plank': 'wall-plank', superman: 'standing-hip-ext', crunch: 'seated-knee-lift', 'side-leg-raise': 'standing-abduction',
   'floor-press': 'wall-pushup', russian: 'seated-knee-lift', mountain: 'march', 'knee-pushup': 'wall-pushup',
+  'side-lying-adduction': 'ball-squeeze', clamshell: 'standing-abduction', copenhagen: 'ball-squeeze',
 };
 
 const hasEq = (eq, req) => eq.includes(req) || (req === 'light-db' && eq.includes('heavy-db'));

@@ -104,6 +104,16 @@ export const TARGETS = {
   'band-abduction': { p: ['abductor', 'gluteal'], s: [] },
   'band-curl': { p: ['biceps'], s: ['forearm'] },
   'band-pushdown': { p: ['triceps'], s: [] },
+  // מקרבים (ירך פנימית) = 'abductors' region in the map data; מרחיקים (ירך חיצונית) = 'abductor'
+  adductor: { p: ['abductors'], s: [] },
+  'cable-adduction': { p: ['abductors'], s: [] },
+  'cable-abduction': { p: ['abductor'], s: ['gluteal'] },
+  'sumo-squat': { p: ['abductors', 'quadriceps', 'gluteal'], s: ['hamstring'] },
+  copenhagen: { p: ['abductors'], s: ['obliques', 'abs'] },
+  'ball-squeeze': { p: ['abductors'], s: [] },
+  'side-lying-adduction': { p: ['abductors'], s: ['obliques'] },
+  clamshell: { p: ['abductor', 'gluteal'], s: [] },
+  'lateral-band-walk': { p: ['abductor', 'gluteal'], s: ['quadriceps'] },
 };
 
 // Fallback for custom exercises: app muscle group → body regions.
@@ -117,6 +127,8 @@ export const MUSCLE_REGIONS = {
   hamstrings: ['hamstring'],
   glutes: ['gluteal'],
   calves: ['calves', 'left_soleus', 'right_soleus'],
+  adductors: ['abductors'],
+  abductors: ['abductor'],
   core: ['abs', 'obliques'],
   forearms: ['forearm'],
   cardio: ['quadriceps', 'calves'],
@@ -125,7 +137,7 @@ export const MUSCLE_REGIONS = {
 export const REGION_NAMES = {
   chest: 'חזה', obliques: 'אלכסוניים', abs: 'בטן', biceps: 'יד קדמית', triceps: 'יד אחורית',
   front_deltoids: 'כתף קדמית', back_deltoids: 'כתף אחורית', trapezius: 'טרפזים', upper_back: 'גב רחב',
-  lower_back: 'גב תחתון', forearm: 'אמות', gluteal: 'ישבן', abductor: 'ירך חיצונית', abductors: 'מקרבים',
+  lower_back: 'גב תחתון', forearm: 'אמות', gluteal: 'ישבן', abductor: 'מרחיקים (ירך חיצונית)', abductors: 'מקרבים (ירך פנימית)',
   quadriceps: 'ארבע ראשי', hamstring: 'ירך אחורית', calves: 'תאומים', left_soleus: 'סולאוס', right_soleus: 'סולאוס',
 };
 
