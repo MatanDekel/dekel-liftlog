@@ -3,6 +3,7 @@ import { MUSCLES, EQUIPMENT, BUILTIN_EXERCISES } from './exercises.js';
 import { createDemoBackend } from './backend-demo.js';
 import { lineChart, barChart } from './charts.js';
 import { bodyMap, bodyHeat, targetsFor, REGION_NAMES } from './bodymap.js';
+import { CUES } from './cues.js';
 import { PROGRAMS, LEVELS, HOME_EQUIPMENT, recommend, adaptWorkout, tipsFor } from './programs.js';
 
 /* ---------------- helpers ---------------- */
@@ -92,6 +93,17 @@ function muscleCard(ex) {
       ${t.p.length ? `<div><span class="sw p"></span><b>מרגישים בעיקר:</b> ${names(t.p)}</div>` : ''}
       ${t.s.length ? `<div><span class="sw s"></span><b>עובדים גם:</b> ${names(t.s)}</div>` : ''}
     </div>
+  </div>`;
+}
+function cuesCard(exId) {
+  const c = CUES[exId];
+  if (!c) return '';
+  const sec = (icon, title, items, cls) => `<div class="cue-sec ${cls}"><h4>${icon} ${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  return `<div class="card cues">
+    <h3>דגשים לביצוע נכון</h3>
+    ${sec('🧍', 'תנוחת מוצא', c[0], 'setup')}
+    ${sec('💪', 'התנועה', c[1], 'move')}
+    ${sec('⚠️', 'טעויות נפוצות', c[2], 'avoid')}
   </div>`;
 }
 const miniMap = (exId) => `<button class="mini-map" data-a="muscles" data-id="${exId}" aria-label="אילו שרירים עובדים">${bodyMap(targetsFor(exById(exId)), { size: 'sm' })}</button>`;
@@ -253,7 +265,7 @@ function viewWorkout() {
     return `
     <div class="card wex">
       <div class="wex-top">
-        <div class="ex-title">${miniMap(ex.exId)}<div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${esc(info.name)}</b> ${chip(info.muscle)}</div></div>
+        <div class="ex-title">${miniMap(ex.exId)}<div><b class="link" data-a="nav" data-h="#/ex/${ex.exId}">${esc(info.name)}</b> ${chip(info.muscle)}${CUES[ex.exId] ? `<button class="tips-btn" data-a="muscles" data-id="${ex.exId}">💡 דגשים</button>` : ''}</div></div>
         <div class="row">
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="-1" ${ei === 0 ? 'disabled' : ''} aria-label="למעלה">${I.up}</button>
           <button class="icon-btn" data-a="w-move" data-i="${ei}" data-d="1" ${ei === a.exercises.length - 1 ? 'disabled' : ''} aria-label="למטה">${I.down}</button>
@@ -489,6 +501,7 @@ function viewExerciseDetail(id) {
   </div>
   <div class="chips">${chip(x.muscle)}${(x.secondary || []).map((s) => `<span class="mchip soft" style="--c:${muscle(s).color}">${muscle(s).name}</span>`).join('')}<span class="mchip plain">${EQUIPMENT[x.equipment] || ''}</span></div>
   ${muscleCard(x)}
+  ${cuesCard(x.id)}
   <h2 class="sub-h">ההתקדמות שלך</h2>
   ${exerciseProgress(id)}
   ${x.builtin ? '' : `<button class="btn danger-soft" data-a="delete-ex" data-id="${x.id}">מחיקת התרגיל</button>`}
@@ -730,6 +743,7 @@ function modalHtml() {
     const x = exById(m.id);
     body = `<div class="modal-head"><h2>${esc(x.name)}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
       ${muscleCard(x)}
+      ${cuesCard(x.id)}
       <div class="modal-foot"><button class="btn" data-a="nav" data-h="#/ex/${x.id}">לעמוד התרגיל</button><button class="btn primary" data-a="close-modal">סגירה</button></div>`;
   } else if (m.type === 'join') {
     body = `<p class="confirm-text">הוזמנת להצטרף למשפחה אחרת ב-LiftLog. להצטרף? האימונים, התבניות והתרגילים שלך יעברו איתך.</p>
