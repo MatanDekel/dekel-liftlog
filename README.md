@@ -15,6 +15,9 @@ npm run dev
 2. Firestore → מדביקים את `firestore.rules`.
 3. ב-Vercel מגדירים את המשתנים מ-`.env.example` (`VITE_FIREBASE_*`).
 4. מוסיפים את דומיין ה-Vercel ל-Firebase Auth → Authorized domains.
+5. התחברות באייפון (Safari חוסם אחסון של צד שלישי): `vercel.json` מפנה את `/__/auth/*` ו-`/__/firebase/*` ל-`<project>.firebaseapp.com`,
+   `VITE_FIREBASE_AUTH_DOMAIN` = דומיין ה-Vercel, וב-Google Cloud → Credentials → OAuth client מוסיפים
+   origin `https://<domain>` ו-redirect URI `https://<domain>/__/auth/handler`.
 
 ## מבנה נתונים
 ```
