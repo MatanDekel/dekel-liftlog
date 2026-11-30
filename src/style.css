@@ -303,3 +303,15 @@ input:focus, .select:focus { border-color: var(--primary-dark); }
 .cue-sec.move { background: #EAF6EF; }
 .cue-sec.avoid { background: #FFF1F0; }
 .tips-btn { display: block; margin-top: 3px; border: 0; background: none; padding: 0; color: var(--primary-dark); font-weight: 700; font-size: 14px; cursor: pointer; }
+
+/* manual progress + routine detail */
+.section-head.top { margin-top: 6px; }
+.date-input { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; color: var(--text); min-height: 46px; }
+.set.man { grid-template-columns: 34px 1fr 1fr 40px; }
+.set.head.man { grid-template-columns: 34px 1fr 1fr 40px; }
+.set.man .set-no { display: flex; align-items: center; justify-content: center; cursor: default; }
+.man-sets { margin: 6px 0; }
+.actions-row { margin-bottom: 12px; }
+.actions-row .btn { flex: 1; }
+.ex-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.routine { cursor: pointer; }

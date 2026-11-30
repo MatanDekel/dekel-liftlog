@@ -179,7 +179,7 @@ function viewHome() {
   ${routines.length ? `<div class="grid">${routines.map((r) => {
     const muscles = [...new Set(r.exercises.map((x) => exById(x.exId).muscle))];
     return `
-    <div class="card routine">
+    <div class="card routine" data-a="nav" data-h="#/r/${r.id}">
       <div class="routine-top">
         <h3>${esc(r.name)}</h3>
         <button class="icon-btn" data-a="routine-menu" data-id="${r.id}" aria-label="אפשרויות">⋯</button>
@@ -206,7 +206,7 @@ function viewRoutineEdit() {
   const r = S.edit;
   return `
   <div class="page-head">
-    <button class="icon-btn" data-a="nav" data-h="#/home" aria-label="חזרה">${I.back}</button>
+    <button class="icon-btn" data-a="nav" data-h="${r.isNew ? '#/home' : '#/r/' + r.id}" aria-label="חזרה">${I.back}</button>
     <h1>${r.isNew ? 'תבנית חדשה' : 'עריכת תבנית'}</h1>
   </div>
   <label class="field"><span>שם האימון</span>
@@ -241,7 +241,7 @@ function viewRoutineEdit() {
   </div>
   <button class="btn wide" data-a="pick" data-for="edit">+ הוספת תרגילים</button>
   <div class="sticky-actions">
-    <button class="btn" data-a="nav" data-h="#/home">ביטול</button>
+    <button class="btn" data-a="nav" data-h="${r.isNew ? '#/home' : '#/r/' + r.id}">ביטול</button>
     <button class="btn primary" data-a="edit-save">שמירה</button>
   </div>`;
 }
@@ -310,7 +310,7 @@ function viewHistory() {
     return `${head}
     <div class="card hist" data-a="nav" data-h="#/w/${w.id}">
       <div class="hist-top"><b>${esc(w.name)}</b><span class="muted small">${fmtDate(w.startedAt)}</span></div>
-      <div class="hist-stats muted small">⏱ ${fmtDur((w.endedAt || w.startedAt) - w.startedAt)} · 🏋️ ${fmtNum(workoutVolume(w))} ק״ג · ${workoutSetCount(w)} סטים ${w.prs?.length ? `· ${I.trophy} ${w.prs.length}` : ''}</div>
+      <div class="hist-stats muted small">${w.manual ? '✍️ רישום ידני' : `⏱ ${fmtDur((w.endedAt || w.startedAt) - w.startedAt)}`} · 🏋️ ${fmtNum(workoutVolume(w))} ק״ג · ${workoutSetCount(w)} סטים ${w.prs?.length ? `· ${I.trophy} ${w.prs.length}` : ''}</div>
       <div class="chips">${muscles.map(chip).join('')}</div>
       <ul class="hist-ex">${w.exercises.filter((x) => doneSets(x).length).map((x) => {
         const ds = doneSets(x);
@@ -331,7 +331,7 @@ function viewWorkoutDetail(id) {
   </div>
   <div class="card workout-stats wide-stats">
     <div><span class="muted small">תאריך</span><b>${fmtDate(w.startedAt)}</b></div>
-    <div><span class="muted small">משך</span><b>${fmtDur((w.endedAt || w.startedAt) - w.startedAt)}</b></div>
+    <div><span class="muted small">משך</span><b>${w.manual ? 'ידני' : fmtDur((w.endedAt || w.startedAt) - w.startedAt)}</b></div>
     <div><span class="muted small">נפח</span><b>${fmtNum(workoutVolume(w))} ק״ג</b></div>
     <div><span class="muted small">סטים</span><b>${workoutSetCount(w)}</b></div>
   </div>
@@ -393,8 +393,9 @@ function exerciseProgress(exId) {
 function viewProgress() {
   const mine = myWorkouts();
   if (!mine.length) {
-    return `<h1>התקדמות</h1><div class="card empty"><p>כאן יופיעו גרפים של ההתקדמות שלך — משקלים, נפח ועבודה לפי שריר. התחל/י לרשום אימונים!</p>
-    ${backend.mode === 'demo' ? '<button class="btn" data-a="seed">טעינת נתוני דוגמה (6 שבועות)</button>' : ''}</div>`;
+    return `<h1>התקדמות</h1><div class="card empty"><p>כאן יופיעו גרפים של ההתקדמות שלך — משקלים, נפח ועבודה לפי שריר. התחל/י לרשום אימונים, או הוסף/י התקדמות ידנית.</p>
+    <div class="row gap wrap"><button class="btn primary" data-a="manual">+ הוספת התקדמות ידנית</button>
+    ${backend.mode === 'demo' ? '<button class="btn" data-a="seed">טעינת נתוני דוגמה (6 שבועות)</button>' : ''}</div></div>`;
   }
   const now = Date.now();
   const thisWeek = weekStart(now);
@@ -435,7 +436,7 @@ function viewProgress() {
     S.progressEx = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
   }
   return `
-  <h1>התקדמות</h1>
+  <div class="section-head top"><h1>התקדמות</h1><button class="btn primary" data-a="manual">+ התקדמות ידנית</button></div>
   <div class="stat-grid">
     <div class="stat"><span>השבוע</span><b>${weeks[weeks.length - 1].count}</b><small>אימונים</small></div>
     <div class="stat"><span>30 יום</span><b>${month}</b><small>אימונים</small></div>
@@ -502,7 +503,7 @@ function viewExerciseDetail(id) {
   <div class="chips">${chip(x.muscle)}${(x.secondary || []).map((s) => `<span class="mchip soft" style="--c:${muscle(s).color}">${muscle(s).name}</span>`).join('')}<span class="mchip plain">${EQUIPMENT[x.equipment] || ''}</span></div>
   ${muscleCard(x)}
   ${cuesCard(x.id)}
-  <h2 class="sub-h">ההתקדמות שלך</h2>
+  <div class="section-head"><h2>ההתקדמות שלך</h2><button class="btn ghost" data-a="manual" data-id="${x.id}">+ רישום ידני</button></div>
   ${exerciseProgress(id)}
   ${x.builtin ? '' : `<button class="btn danger-soft" data-a="delete-ex" data-id="${x.id}">מחיקת התרגיל</button>`}
 `;
@@ -550,6 +551,54 @@ function viewFamily() {
   ${backend.mode === 'demo' ? '<p class="muted small center">מצב הדגמה — הנתונים נשמרים רק בדפדפן הזה.</p>' : ''}`;
 }
 
+
+/* ---------------- routine detail ---------------- */
+function viewRoutineDetail(id) {
+  const r = S.routines.find((x) => x.id === id);
+  if (!r) return `<div class="card empty"><p>התבנית לא נמצאה.</p><button class="btn" data-a="nav" data-h="#/home">חזרה</button></div>`;
+  const done = myWorkouts().filter((w) => w.routineId === r.id);
+  const P = new Set(), Sx = new Set();
+  r.exercises.forEach((x) => { const t = targetsFor(exById(x.exId)); t.p.forEach((q) => P.add(q)); t.s.forEach((q) => Sx.add(q)); });
+  P.forEach((q) => Sx.delete(q));
+  const totalSets = r.exercises.reduce((a, x) => a + (x.sets || 0), 0);
+  return `
+  <div class="page-head">
+    <button class="icon-btn" data-a="nav" data-h="#/home" aria-label="חזרה">${I.back}</button>
+    <h1>${esc(r.name)}</h1>
+  </div>
+  <div class="card workout-stats wide-stats">
+    <div><span class="muted small">תרגילים</span><b>${r.exercises.length}</b></div>
+    <div><span class="muted small">סטים</span><b>${totalSets}</b></div>
+    <div><span class="muted small">בוצע</span><b>${done.length ? done.length + ' פעמים' : 'עוד לא'}</b></div>
+    <div><span class="muted small">לאחרונה</span><b>${done.length ? fmtDateShort(done[0].startedAt) : '—'}</b></div>
+  </div>
+  <div class="row gap actions-row">
+    <button class="btn primary big" data-a="start-routine" data-id="${r.id}">▶ התחלת אימון</button>
+    <button class="btn big" data-a="nav" data-h="#/routine/${r.id}">✏️ עריכה</button>
+  </div>
+  <div class="card muscle-card">${bodyMap({ p: [...P], s: [...Sx] })}<p class="muted small center">השרירים שהאימון עובד עליהם</p></div>
+  <div class="card">
+    <h3>התרגילים</h3>
+    ${r.exercises.map((x, i) => {
+      const info = exById(x.exId);
+      const prev = prevSetsFor(x.exId);
+      const target = `${x.sets} × ${x.reps || '—'}${num(x.weight) ? ` · ${fmtNum(num(x.weight))} ק״ג` : ''}`;
+      return `
+      <div class="ex-row plain" data-a="muscles" data-id="${x.exId}">
+        <span class="ex-num">${i + 1}</span>
+        <span class="row-map">${bodyMap(targetsFor(info), { size: 'sm' })}</span>
+        <div class="ex-row-main"><b>${esc(info.name)}</b>
+          <span class="muted small">${muscle(info.muscle).name}${prev.length ? ` · בפעם האחרונה: ${prev.map((s) => `${fmtNum(num(s.w))}×${fmtNum(num(s.r))}`).join(', ')}` : ''}</span></div>
+        <b class="reps">${target}</b>
+      </div>`;
+    }).join('') || '<p class="muted">אין תרגילים בתבנית.</p>'}
+    <p class="muted small">לחיצה על תרגיל מציגה את השרירים ודגשים לביצוע נכון.</p>
+  </div>
+  <div class="row gap wrap">
+    <button class="btn" data-a="dup-routine" data-id="${r.id}">שכפול</button>
+    <button class="btn danger-soft" data-a="del-routine" data-id="${r.id}">מחיקת התבנית</button>
+  </div>`;
+}
 
 /* ---------------- onboarding & programs ---------------- */
 const repsText = (exId, sets, reps) => {
@@ -739,6 +788,34 @@ function modalHtml() {
         <button class="btn wide" data-a="dup-routine" data-id="${m.id}">שכפול</button>
         <button class="btn wide danger-soft" data-a="del-routine" data-id="${m.id}">מחיקה</button>
       </div>`;
+  } else if (m.type === 'manual') {
+    const list = allExercises().filter((x) => !m.muscle || x.muscle === m.muscle).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+    const prev = m.exId ? prevSetsFor(m.exId) : [];
+    const today = new Date(); const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    body = `
+      <div class="modal-head"><h2>הוספת התקדמות</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
+      <label class="field"><span>תאריך</span><input type="date" class="date-input" data-f="man-date" value="${esc(m.date)}" max="${todayStr}"></label>
+      <div class="field"><span>שריר</span>
+        <div class="chips filter">${MUSCLES.map((x) => `<button class="fchip ${m.muscle === x.id ? 'on' : ''}" data-a="man-muscle" data-m="${x.id}" style="--c:${x.color}">${x.name}</button>`).join('')}</div></div>
+      <label class="field"><span>תרגיל</span>
+        <select class="select" data-f="man-ex">
+          <option value="" ${m.exId ? '' : 'selected'} disabled>${m.muscle ? 'בחר/י תרגיל' : 'קודם בוחרים שריר'}</option>
+          ${list.map((x) => `<option value="${x.id}" ${x.id === m.exId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+        </select></label>
+      ${m.exId ? `
+        ${prev.length ? `<p class="muted small">בפעם האחרונה: ${prev.map((s) => `${fmtNum(num(s.w))}×${fmtNum(num(s.r))}`).join(', ')}</p>` : ''}
+        <div class="sets man-sets">
+          <div class="set head man"><span>סט</span><span>ק״ג</span><span>חזרות</span><span></span></div>
+          ${m.sets.map((st, i) => `
+            <div class="set man">
+              <span class="set-no">${i + 1}</span>
+              <input data-f="man-set" data-i="${i}" data-k="w" value="${esc(st.w)}" placeholder="${esc(prev[i] ? num(prev[i].w) : '0')}" inputmode="decimal" aria-label="משקל">
+              <input data-f="man-set" data-i="${i}" data-k="r" value="${esc(st.r)}" placeholder="${esc(prev[i] ? num(prev[i].r) : '')}" inputmode="numeric" aria-label="חזרות">
+              <button class="icon-btn danger" data-a="man-del-set" data-i="${i}" ${m.sets.length === 1 ? 'disabled' : ''} aria-label="מחיקת סט">${I.x}</button>
+            </div>`).join('')}
+        </div>
+        <button class="btn ghost small-btn" data-a="man-add-set">+ הוספת סט</button>` : ''}
+      <div class="modal-foot"><button class="btn" data-a="close-modal">ביטול</button><button class="btn primary" data-a="man-save" ${m.exId ? '' : 'disabled'}>שמירה</button></div>`;
   } else if (m.type === 'muscles') {
     const x = exById(m.id);
     body = `<div class="modal-head"><h2>${esc(x.name)}</h2><button class="icon-btn" data-a="close-modal">${I.x}</button></div>
@@ -787,6 +864,7 @@ function render() {
     case 'exercises': content = viewExercises(); break;
     case 'ex': content = viewExerciseDetail(r.id); break;
     case 'w': content = viewWorkoutDetail(r.id); break;
+    case 'r': content = viewRoutineDetail(r.id); break;
     case 'workout': content = viewWorkout(); break;
     case 'family': content = viewFamily(); break;
     case 'programs': content = viewPrograms(); break;
@@ -799,7 +877,7 @@ function render() {
       content = viewRoutineEdit(); break;
     default: content = viewHome();
   }
-  const tabFor = { ex: 'exercises', w: 'history', workout: 'home', routine: 'home', family: '', program: 'programs' }[r.name] ?? r.name;
+  const tabFor = { ex: 'exercises', w: 'history', workout: 'home', routine: 'home', r: 'home', family: '', program: 'programs' }[r.name] ?? r.name;
   const scroll = window.scrollY;
   app.innerHTML = `
     <header class="topbar">
@@ -863,15 +941,12 @@ function startWorkout({ name, routineId = null, exercises = [] }) {
   if (S.active) confirmModal('יש כבר אימון פעיל. לבטל אותו ולהתחיל חדש?', begin, { yes: 'להתחיל חדש', danger: true });
   else begin();
 }
-function finishWorkout() {
-  const a = S.active;
-  const cleaned = a.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.done).map((s) => ({ w: num(s.w) ?? 0, r: num(s.r) ?? 0, done: true })) })).filter((ex) => ex.sets.length);
-  if (!cleaned.length) { confirmModal('לא סומן אף סט. לבטל את האימון?', cancelWorkout, { yes: 'ביטול האימון', danger: true }); return; }
-  const w = { id: a.id, uid: S.user.uid, userName: S.user.displayName || '', name: a.name || 'אימון', routineId: a.routineId, startedAt: a.startedAt, endedAt: Date.now(), exercises: cleaned };
-  // personal records vs. previous history
+/** Personal records in `exercises` compared with this user's sessions before time `t`. */
+function computePRs(exercises, t, excludeId) {
   const prs = [];
-  cleaned.forEach((ex) => {
-    const hist = exSessions(ex.exId);
+  const earlier = myWorkouts().filter((w) => w.startedAt < t && w.id !== excludeId);
+  exercises.forEach((ex) => {
+    const hist = exSessions(ex.exId, earlier);
     if (!hist.length) return;
     const bestW = Math.max(...hist.map((h) => h.bestW));
     const bestE = Math.max(...hist.map((h) => h.bestE1rm));
@@ -881,7 +956,14 @@ function finishWorkout() {
     if (myW > bestW) prs.push(`${name}: שיא משקל חדש ${fmtNum(myW)} ק״ג`);
     else if (myE > bestE + 0.05) prs.push(`${name}: שיא 1RM משוער ${fmtNum(myE)} ק״ג`);
   });
-  w.prs = prs;
+  return prs;
+}
+function finishWorkout() {
+  const a = S.active;
+  const cleaned = a.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.done).map((s) => ({ w: num(s.w) ?? 0, r: num(s.r) ?? 0, done: true })) })).filter((ex) => ex.sets.length);
+  if (!cleaned.length) { confirmModal('לא סומן אף סט. לבטל את האימון?', cancelWorkout, { yes: 'ביטול האימון', danger: true }); return; }
+  const w = { id: a.id, uid: S.user.uid, userName: S.user.displayName || '', name: a.name || 'אימון', routineId: a.routineId, startedAt: a.startedAt, endedAt: Date.now(), exercises: cleaned };
+  w.prs = computePRs(cleaned, w.startedAt, w.id);
   backend.put('workouts', w).catch((e) => toast('שגיאה בשמירה: ' + e.message));
   const routine = a.routineId && S.routines.find((r) => r.id === a.routineId);
   const changed = routine && JSON.stringify(routine.exercises.map((x) => [x.exId, x.sets])) !== JSON.stringify(a.exercises.map((x) => [x.exId, x.sets.length]));
@@ -994,13 +1076,51 @@ document.addEventListener('click', async (e) => {
       await backend.putMany('routines', rs);
       toast(`נוספו ${rs.length} אימונים לתבניות שלך 💪`); go('#/home'); break;
     }
+    case 'manual': {
+      const t = new Date();
+      const ex = d.id ? exById(d.id) : null;
+      S.modal = { type: 'manual', date: `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`, muscle: ex?.muscle || null, exId: ex?.id || null, sets: [{ w: '', r: '' }] };
+      rerender(); break;
+    }
+    case 'man-muscle': {
+      const m = S.modal; m.muscle = d.m;
+      if (m.exId && exById(m.exId).muscle !== d.m) m.exId = null;
+      rerender(); break;
+    }
+    case 'man-add-set': { const st = S.modal.sets; const last = st[st.length - 1] || {}; st.push({ w: last.w || '', r: last.r || '' }); rerender(); break; }
+    case 'man-del-set': S.modal.sets.splice(+d.i, 1); rerender(); break;
+    case 'man-save': {
+      const m = S.modal;
+      const prev = prevSetsFor(m.exId);
+      const sets = m.sets.map((st, i) => {
+        const w = num(st.w) ?? (st.w === '' && prev[i] ? num(prev[i].w) : null) ?? 0;
+        const r = num(st.r) ?? (st.r === '' && prev[i] ? num(prev[i].r) : null);
+        return { w, r, done: true };
+      }).filter((st) => st.r != null && st.r > 0);
+      if (!sets.length) { toast('צריך למלא חזרות לפחות בסט אחד'); return; }
+      const [y, mo, da] = (m.date || '').split('-').map(Number);
+      const day = y ? new Date(y, mo - 1, da) : new Date();
+      const now = new Date();
+      const isToday = day.toDateString() === now.toDateString();
+      const t = isToday ? now.getTime() : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).getTime();
+      if (t > Date.now() + 60000) { toast('אי אפשר לרשום תאריך עתידי'); return; }
+      const exercises = [{ exId: m.exId, sets }];
+      const w = { id: newId(), uid: S.user.uid, userName: S.user.displayName || '', name: 'רישום ידני', manual: true, routineId: null, startedAt: t, endedAt: t, exercises };
+      w.prs = computePRs(exercises, t, w.id);
+      try { await backend.put('workouts', w); } catch (err) { toast('שגיאה בשמירה: ' + err.message); return; }
+      S.workouts = [...S.workouts.filter((x) => x.id !== w.id), w];
+      S.progressEx = m.exId;
+      S.modal = null;
+      toast(w.prs.length ? `${I.trophy} ${w.prs[0]}` : 'נשמר! ההתקדמות עודכנה');
+      rerender(); break;
+    }
     case 'routine-menu': S.modal = { type: 'routine-menu', id: d.id }; rerender(); break;
     case 'dup-routine': {
       const r = S.routines.find((x) => x.id === d.id);
       await backend.put('routines', { ...JSON.parse(JSON.stringify(r)), id: newId(), name: r.name + ' (עותק)', createdAt: Date.now() });
       S.modal = null; rerender(); break;
     }
-    case 'del-routine': confirmModal('למחוק את התבנית? אימונים שכבר נשמרו לא יימחקו.', () => backend.del('routines', d.id), { yes: 'מחיקה', danger: true }); break;
+    case 'del-routine': confirmModal('למחוק את התבנית? אימונים שכבר נשמרו לא יימחקו.', async () => { await backend.del('routines', d.id); if (route().name === 'r') go('#/home'); }, { yes: 'מחיקה', danger: true }); break;
     case 'add-presets': await addPresets(); break;
     case 'seed': await seedSample(); break;
     // routine editor
@@ -1015,7 +1135,7 @@ document.addEventListener('click', async (e) => {
       clean.createdAt ||= Date.now(); clean.createdBy ||= S.user.uid;
       clean.exercises = clean.exercises.map((x) => ({ exId: x.exId, sets: x.sets, reps: num(x.reps) ?? '', weight: num(x.weight) ?? '' }));
       await backend.put('routines', clean);
-      S.edit = null; toast('התבנית נשמרה'); go('#/home'); break;
+      S.edit = null; toast('התבנית נשמרה'); go(isNew ? '#/home' : `#/r/${clean.id}`); break;
     }
     // picker
     case 'pick': S.exSearch = ''; S.exFilter = 'all'; S.modal = { type: 'picker', for: d.for, selected: [] }; rerender(); setTimeout(() => $('.modal .search')?.focus(), 50); break;
@@ -1137,10 +1257,13 @@ document.addEventListener('input', (e) => {
   else if (f === 'edit-name') S.edit.name = t.value;
   else if (f === 'edit-ex') S.edit.exercises[+d.i][d.k] = t.value;
   else if (f === 'ex-search') { S.exSearch = t.value; renderList(); }
+  else if (f === 'man-set') S.modal.sets[+d.i][d.k] = t.value;
+  else if (f === 'man-date') S.modal.date = t.value;
   else if (f === 'ob-age') { S.ob.age = t.value.replace(/\D/g, ''); const b = $('[data-a="ob-next"]'); if (b) b.disabled = !validAge(S.ob.age); }
 });
 document.addEventListener('change', (e) => {
   if (e.target.dataset?.f === 'progress-ex') { S.progressEx = e.target.value; rerender(); }
+  if (e.target.dataset?.f === 'man-ex') { S.modal.exId = e.target.value; S.modal.sets = [{ w: '', r: '' }]; rerender(); }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && S.modal) { S.modal = null; rerender(); }
